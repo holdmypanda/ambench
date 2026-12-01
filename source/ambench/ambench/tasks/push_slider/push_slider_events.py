@@ -44,8 +44,8 @@ def randomize_slider_position_on_wall(
     slider: Articulation = env.scene[slider_cfg.name]
 
     # Get wall pose (after randomization by the wall event)
-    wall_pos = wall.data.root_pos_w[env_ids]
-    wall_quat = wall.data.root_quat_w[env_ids]
+    wall_pos = wall.data.root_pos_w.torch[env_ids]
+    wall_quat = wall.data.root_quat_w.torch[env_ids]
 
     # Sample random offsets in YZ plane (in wall's local frame)
     n_envs = len(env_ids)
@@ -63,20 +63,12 @@ def randomize_slider_position_on_wall(
 
     # Rotate slider 180 degrees around Z axis relative to wall
     # Quaternion for 180 deg rotation around Z: (0, 0, 0, 1) in (w, x, y, z)
-    rot_quat = torch.tensor([0.0, 0.0, 0.0, 1.0], device=env.device).repeat(n_envs, 1)
+    rot_quat = torch.tensor([0.0, 0.0, 1.0, 0.0], device=env.device).repeat(n_envs, 1)
     slider_quat = math_utils.quat_mul(wall_quat, rot_quat)
 
-    # Update slider position and orientation
-    slider.data.root_pos_w[env_ids] = slider_center_world
-    slider.data.root_quat_w[env_ids] = slider_quat
-
-    # Reset velocities
-    slider.data.root_lin_vel_w[env_ids] = 0.0
-    slider.data.root_ang_vel_w[env_ids] = 0.0
-
     # Write to simulation
-    slider.write_root_pose_to_sim(slider.data.root_pose_w[env_ids], env_ids=env_ids)
-    slider.write_root_velocity_to_sim(slider.data.root_vel_w[env_ids], env_ids=env_ids)
+    slider.write_root_pose_to_sim(torch.cat((slider_center_world, slider_quat), dim=-1), env_ids=env_ids)
+    slider.write_root_velocity_to_sim(slider_center_world.new_zeros((len(env_ids), 6)), env_ids=env_ids)
 
 
 def randomize_slider_joint_friction(
@@ -122,7 +114,7 @@ def randomize_slider_joint_friction(
     joint_id = joint_ids_tensor[0].item()  # Get scalar value
 
     # Index with single joint ID to get shape (num_envs, 1)
-    current_friction = slider.data.joint_friction_coeff[env_ids, joint_id : joint_id + 1].clone()
+    current_friction = slider.data.joint_friction_coeff.torch[env_ids, joint_id : joint_id + 1].clone()
     # Sample random scaling factors
     n_envs = len(env_ids)
     n_joints = 1  # Single joint

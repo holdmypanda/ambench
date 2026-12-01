@@ -8,10 +8,12 @@ from collections.abc import Sequence
 
 import isaaclab.sim as sim_utils
 import torch
+import warp as wp
 from isaaclab.assets import RigidObject
 from isaaclab.sensors import ContactSensor
 
 from ambench.tasks.base.base_env import BaseEnv
+from ambench.utils import policy_rotation
 
 from .wipe_window_env_cfg import WipeWindowEnvDefaultCfg
 
@@ -55,7 +57,7 @@ class WipeWindow(BaseEnv):
 
         # Cache batched visibility views for each dot family.
         self._dot_visibility_views = [
-            sim_utils.XformPrimView(dot_object.cfg.prim_path, device=self.device) for dot_object in self.dot_objects
+            sim_utils.FrameView(dot_object.cfg.prim_path, device=self.device) for dot_object in self.dot_objects
         ]
 
     def _pre_physics_step(self, actions: torch.Tensor) -> None:
@@ -76,15 +78,17 @@ class WipeWindow(BaseEnv):
 
     def _get_stain_state_w(self) -> tuple[torch.Tensor, torch.Tensor]:
         """Return per-dot stain positions and visibility in world frame."""
-        stain_pos_w = torch.stack([dot_object.data.root_pos_w for dot_object in self.dot_objects], dim=1)
+        stain_pos_w = torch.stack([dot_object.data.root_pos_w.torch for dot_object in self.dot_objects], dim=1)
         return stain_pos_w, self._stain_visible_buf.float()
 
     def _get_observations(self) -> dict:
         """Compute observations for the policy."""
         # End-effector and base state
-        ee_state = self.robot.data.body_link_state_w[:, self.ee_link_idx, :]
-        base_state = self.robot.data.body_link_state_w[:, self.base_link_idx, :]
-        gripper_state = self.robot.data.joint_pos[:, self.gripper_joint_ids]
+        ee_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, self.ee_link_idx, :])
+        base_state = policy_rotation.policy_body_state(
+            self.robot.data.body_link_state_w.torch[:, self.base_link_idx, :]
+        )
+        gripper_state = self.robot.data.joint_pos.torch[:, self.gripper_joint_ids]
 
         # Stain state
         stain_pos, stain_visible = self._get_stain_state_w()
@@ -100,8 +104,8 @@ class WipeWindow(BaseEnv):
         gripper_widths = torch.sum(gripper_state, dim=1)
 
         if self.robot_io.has_arm:
-            arm_joint_pos = self.robot.data.joint_pos[:, self.arm_joint_ids]
-            arm_joint_vel = self.robot.data.joint_vel[:, self.arm_joint_ids]
+            arm_joint_pos = self.robot.data.joint_pos.torch[:, self.arm_joint_ids]
+            arm_joint_vel = self.robot.data.joint_vel.torch[:, self.arm_joint_ids]
         else:
             arm_joint_pos = None
             arm_joint_vel = None
@@ -147,14 +151,14 @@ class WipeWindow(BaseEnv):
         super()._reset_idx(env_ids)
 
         if env_ids is None or len(env_ids) == self.num_envs:
-            env_ids = self.robot._ALL_INDICES
+            env_ids = torch.arange(self.num_envs, device=self.device)
         elif not isinstance(env_ids, torch.Tensor):
             env_ids = torch.tensor(env_ids, device=self.device, dtype=torch.long)
 
         # Reset all dots (stains) visibility for the reset environments
         visible = torch.ones(len(env_ids), dtype=torch.bool, device=self.device)
         for visibility_view in self._dot_visibility_views:
-            visibility_view.set_visibility(visible, indices=env_ids)
+            visibility_view.set_visibility(visible, indices=wp.from_torch(env_ids.to(torch.int32)))
 
         # Reset contact tracking buffers
         self._dot_was_in_contact[env_ids] = False
@@ -175,14 +179,14 @@ class WipeWindow(BaseEnv):
             return
 
         num_dots = self.cfg.num_dots
-        sponge_pos = self.sponge_object.data.root_pos_w
+        sponge_pos = self.sponge_object.data.root_pos_w.torch
 
-        net_forces = self.contact_sensor.data.net_forces_w  # (num_envs, num_bodies, 3)
+        net_forces = self.contact_sensor.data.net_forces_w.torch  # (num_envs, num_bodies, 3)
         force_magnitudes = torch.norm(net_forces[:, 0, :], dim=-1)  # (num_envs,)
 
         # Check if force exceeds threshold and sponge is in contact with any visible dot
         has_force = (force_magnitudes > self.cfg.stain_removal_force_threshold) & (~grace_mask)
-        dot_positions = torch.stack([dot_object.data.root_pos_w for dot_object in self.dot_objects], dim=1)
+        dot_positions = torch.stack([dot_object.data.root_pos_w.torch for dot_object in self.dot_objects], dim=1)
         distances = torch.norm(dot_positions - sponge_pos.unsqueeze(1), dim=-1)
         current_contact = has_force.unsqueeze(1) & (distances <= self.cfg.stain_removal_contact_radius)
         current_contact &= self._stain_visible_buf
@@ -202,5 +206,7 @@ class WipeWindow(BaseEnv):
                 continue
 
             invisible = torch.zeros(envs_to_remove.numel(), dtype=torch.bool, device=self.device)
-            self._dot_visibility_views[dot_idx].set_visibility(invisible, indices=envs_to_remove)
+            self._dot_visibility_views[dot_idx].set_visibility(
+                invisible, indices=wp.from_torch(envs_to_remove.to(torch.int32))
+            )
             self._stain_visible_buf[envs_to_remove, dot_idx] = False

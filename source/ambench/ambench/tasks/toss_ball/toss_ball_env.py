@@ -10,6 +10,7 @@ import torch
 from isaaclab.assets import RigidObject
 
 from ambench.tasks.base.base_env import BaseEnv
+from ambench.utils import policy_rotation
 
 from .toss_ball_env_cfg import TossBallEnvDefaultCfg
 
@@ -34,8 +35,8 @@ class TossBall(BaseEnv):
     def _get_success(self) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
         """Return ball-delivery success and subtask criteria."""
         ball_released, ball_entered_bin = self._compute_ball_criteria()
-        robot_base_pos = self.robot.data.body_link_state_w[:, self.base_link_idx, 0:3]
-        container_pos = self.container.data.root_pos_w
+        robot_base_pos = self.robot.data.body_link_state_w.torch[:, self.base_link_idx, 0:3]
+        container_pos = self.container.data.root_pos_w.torch
 
         robot_behind_bin = robot_base_pos[:, 0] <= (container_pos[:, 0] - self.cfg.success_robot_behind_bin_threshold)
         ball_delivered = ball_released & ball_entered_bin & robot_behind_bin
@@ -45,9 +46,9 @@ class TossBall(BaseEnv):
         }
 
     def _compute_ball_criteria(self) -> tuple[torch.Tensor, torch.Tensor]:
-        ball_pos = self.ball.data.root_pos_w
-        container_pos = self.container.data.root_pos_w
-        ee_state = self.robot.data.body_link_state_w[:, self.ee_link_idx, :]
+        ball_pos = self.ball.data.root_pos_w.torch
+        container_pos = self.container.data.root_pos_w.torch
+        ee_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, self.ee_link_idx, :])
 
         gripper_tip_pos = self.robot_io.compute_tool_tip_pos_w(ee_state)
         released = torch.norm(ball_pos - gripper_tip_pos, dim=-1) >= self.cfg.release_distance_threshold
@@ -68,9 +69,11 @@ class TossBall(BaseEnv):
         """Compute observations for the policy."""
 
         # End-effector and base state
-        ee_state = self.robot.data.body_link_state_w[:, self.ee_link_idx, :]
-        base_state = self.robot.data.body_link_state_w[:, self.base_link_idx, :]
-        gripper_state = self.robot.data.joint_pos[:, self.gripper_joint_ids]
+        ee_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, self.ee_link_idx, :])
+        base_state = policy_rotation.policy_body_state(
+            self.robot.data.body_link_state_w.torch[:, self.base_link_idx, :]
+        )
+        gripper_state = self.robot.data.joint_pos.torch[:, self.gripper_joint_ids]
 
         ee_pos = ee_state[:, 0:3]
         ee_quat = ee_state[:, 3:7]
@@ -83,13 +86,13 @@ class TossBall(BaseEnv):
         gripper_widths = torch.sum(gripper_state, dim=1)
 
         # Ball and target state
-        ball_pos = self.ball.data.root_pos_w
-        ball_lin_vel = self.ball.data.root_lin_vel_w
-        target_pos = self.container.data.root_pos_w
+        ball_pos = self.ball.data.root_pos_w.torch
+        ball_lin_vel = self.ball.data.root_lin_vel_w.torch
+        target_pos = self.container.data.root_pos_w.torch
 
         if self.robot_io.has_arm:
-            arm_joint_pos = self.robot.data.joint_pos[:, self.arm_joint_ids]
-            arm_joint_vel = self.robot.data.joint_vel[:, self.arm_joint_ids]
+            arm_joint_pos = self.robot.data.joint_pos.torch[:, self.arm_joint_ids]
+            arm_joint_vel = self.robot.data.joint_vel.torch[:, self.arm_joint_ids]
         else:
             arm_joint_pos = None
             arm_joint_vel = None
@@ -137,7 +140,7 @@ class TossBall(BaseEnv):
         super()._reset_idx(env_ids)
 
         if env_ids is None or len(env_ids) == self.num_envs:
-            env_ids = self.robot._ALL_INDICES
+            env_ids = torch.arange(self.num_envs, device=self.device)
         elif not isinstance(env_ids, torch.Tensor):
             env_ids = torch.tensor(env_ids, device=self.device, dtype=torch.long)
 

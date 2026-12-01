@@ -15,13 +15,12 @@ from isaaclab.assets import Articulation, RigidObject
 from isaaclab.envs import DirectRLEnv
 from isaaclab.sensors import Camera
 from isaaclab.sim.spawners.from_files import GroundPlaneCfg, spawn_ground_plane
-from omni.usd import get_context
-from pxr import Gf, UsdGeom
 
 from ambench.controllers.control_pipeline import ControlPipeline
 from ambench.controllers.controller_cfg import BaseController, ControllerOutput
 from ambench.robots.robot_io import RobotCommand, RobotIO
 from ambench.tasks.base.base_env_cfg import BaseEnvCfg
+from ambench.utils import policy_rotation
 
 logger = logging.getLogger(__name__)
 
@@ -124,6 +123,7 @@ class BaseEnv(DirectRLEnv):
 
     def _setup_scene(self) -> None:
         """Spawn task-independent robot, cameras, ground, clones, and lighting."""
+        self._create_env_roots()
         profile = self.cfg.robot_profile
         self.robot = Articulation(profile.robot.asset)
         self.ee_camera = Camera(profile.ee_camera) if profile.ee_camera is not None else None
@@ -133,8 +133,6 @@ class BaseEnv(DirectRLEnv):
         if self.cfg.spawn_ground_plane:
             spawn_ground_plane(prim_path="/World/ground", cfg=GroundPlaneCfg(color=(1.0, 1.0, 1.0)))
 
-        self.scene.clone_environments(copy_from_source=False)
-        self._apply_y_axis_env_origin_override()
         if self.device == "cpu":
             self.scene.filter_collisions(global_prim_paths=[])
 
@@ -157,22 +155,22 @@ class BaseEnv(DirectRLEnv):
     ) -> None:
         """Place an object in the configured tool frame and close the gripper."""
         if env_ids is None or len(env_ids) == self.num_envs:
-            env_ids = self.robot._ALL_INDICES
+            env_ids = torch.arange(self.num_envs, device=self.device)
         elif not isinstance(env_ids, torch.Tensor):
             env_ids = torch.tensor(env_ids, device=self.device, dtype=torch.long)
 
         gripper = self.cfg.robot_profile.robot.gripper
         width_converter = None if gripper is None else gripper.joint_position_from_object_width
         if grasp_width is not None and width_converter is not None:
-            limits = self.robot.data.soft_joint_pos_limits[0, self.gripper_joint_ids, :]
+            limits = self.robot.data.soft_joint_pos_limits.torch[0, self.gripper_joint_ids, :]
             grasp_joint_pos = torch.full(
                 (len(env_ids), len(self.gripper_joint_ids)),
                 float(width_converter(grasp_width)),
                 device=self.device,
             )
             grasp_joint_pos = torch.clamp(grasp_joint_pos, min=limits[:, 0], max=limits[:, 1])
-            joint_pos = self.robot.data.joint_pos[env_ids].clone()
-            joint_vel = self.robot.data.joint_vel[env_ids].clone()
+            joint_pos = self.robot.data.joint_pos.torch[env_ids].clone()
+            joint_vel = self.robot.data.joint_vel.torch[env_ids].clone()
             joint_pos[:, self.gripper_joint_ids] = grasp_joint_pos
             joint_vel[:, self.gripper_joint_ids] = 0.0
             self.robot.write_joint_state_to_sim(joint_pos, joint_vel, None, env_ids)
@@ -182,36 +180,23 @@ class BaseEnv(DirectRLEnv):
 
         if self.ee_link_idx is None:
             raise RuntimeError("Cannot place an object without an end-effector body.")
-        ee_state = self.robot.data.body_link_state_w[:, self.ee_link_idx, :]
-        root_state = rigid_object.data.default_root_state[env_ids].clone()
+        ee_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, self.ee_link_idx, :])
+        root_state = rigid_object.data.default_root_state.torch[env_ids].clone()
         root_state[:, :3] = self.robot_io.compute_tool_tip_pos_w(ee_state[env_ids])
-        root_state[:, 3:7] = self.robot_io.link_to_command_quat(ee_state[env_ids, 3:7])
+        root_state[:, 3:7] = policy_rotation.to_xyzw(self.robot_io.link_to_command_quat(ee_state[env_ids, 3:7]))
         root_state[:, 7:] = 0.0
         rigid_object.write_root_state_to_sim(root_state, env_ids=env_ids)
 
-    def _apply_y_axis_env_origin_override(self) -> None:
-        """Relayout cloned environments along the Y axis before simulation starts."""
-        if self.num_envs <= 1:
-            return
-
-        env_spacing = self.cfg.scene.env_spacing
-        origins_y = torch.zeros((self.num_envs, 3), device=self.device, dtype=torch.float32)
-        y_offset = -(self.num_envs - 1) * env_spacing / 2.0
-        for env_idx in range(self.num_envs):
-            origins_y[env_idx, 1] = y_offset + env_idx * env_spacing
-        self.scene._default_env_origins = origins_y
-
-        stage = get_context().get_stage()
-        for env_idx, env_path in enumerate(self.scene.env_prim_paths):
-            xform = UsdGeom.Xformable(stage.GetPrimAtPath(env_path))
-            translate_op = next(
-                (op for op in xform.GetOrderedXformOps() if op.GetOpType() == UsdGeom.XformOp.TypeTranslate),
-                None,
-            )
-            if translate_op is None:
-                translate_op = xform.AddTranslateOp()
-            position = origins_y[env_idx].detach().cpu().tolist()
-            translate_op.Set(Gf.Vec3d(*position))
+    def _create_env_roots(self) -> None:
+        """Create each parent prim before the asset spawners expand their path expressions."""
+        origins = self.scene.env_origins
+        origins.zero_()
+        origins[:, 1] = (
+            torch.arange(self.num_envs, device=self.device) - (self.num_envs - 1) / 2
+        ) * self.cfg.scene.env_spacing
+        for path, position in zip(self.scene.env_prim_paths, origins.tolist(), strict=True):
+            prim = self.scene.stage.DefinePrim(path, "Xform")
+            sim_utils.standardize_xform_ops(prim, translation=tuple(position))
 
     def _pre_physics_step(self, actions: torch.Tensor) -> None:
         """Convert one public action batch into a complete robot command."""
@@ -226,7 +211,7 @@ class BaseEnv(DirectRLEnv):
     def _reset_idx(self, env_ids: Sequence[int] | torch.Tensor | None):
         """Reset simulator state, robot command buffers, and the control pipeline."""
         if env_ids is None or len(env_ids) == self.num_envs:
-            env_ids = self.robot._ALL_INDICES
+            env_ids = torch.arange(self.num_envs, device=self.device)
         super()._reset_idx(env_ids)  # type: ignore[arg-type]
         env_ids_tensor = (
             env_ids
@@ -234,41 +219,32 @@ class BaseEnv(DirectRLEnv):
             else torch.tensor(env_ids, device=self.device, dtype=torch.long)
         )
 
-        joint_pos = self.robot.data.default_joint_pos[env_ids_tensor]
-        joint_vel = self.robot.data.default_joint_vel[env_ids_tensor]
-        default_root_state = self.robot.data.default_root_state[env_ids_tensor].clone()
+        joint_pos = self.robot.data.default_joint_pos.torch[env_ids_tensor]
+        joint_vel = self.robot.data.default_joint_vel.torch[env_ids_tensor]
+        default_root_state = self.robot.data.default_root_state.torch[env_ids_tensor].clone()
         default_root_state[:, :3] += self.scene.env_origins[env_ids_tensor]
 
         self.robot_io.reset(env_ids_tensor, joint_pos)
         self.robot.write_root_pose_to_sim(default_root_state[:, :7], env_ids_tensor)
         self.robot.write_root_velocity_to_sim(default_root_state[:, 7:], env_ids_tensor)
         self.robot.write_joint_state_to_sim(joint_pos, joint_vel, None, env_ids_tensor)
-        self.control_pipeline.reset(default_root_state, env_ids_tensor)
+        self.control_pipeline.reset(policy_rotation.policy_body_state(default_root_state), env_ids_tensor)
 
-    def step(self, action: torch.Tensor):
-        """Apply observation noise once to list or tensor policy observations."""
-        original_obs_noise = self.cfg.observation_noise_model
-        if original_obs_noise is not None:
-            self.cfg.observation_noise_model = None
+    def _compute_observations(self) -> dict:
+        """Apply the noise model to each environment's flattened policy observation."""
+        observations = self._get_observations()
+        if not self.cfg.enable_observation_noise or self.cfg.observation_noise_model is None:
+            return observations
 
-        try:
-            obs_buf, reward_buf, terminated, truncated, extras = super().step(action)
-        finally:
-            self.cfg.observation_noise_model = original_obs_noise
-
-        if self.cfg.enable_observation_noise and original_obs_noise is not None:
-            policy_obs = obs_buf.get("policy")
-            if isinstance(policy_obs, list) and policy_obs:
-                obs_list = policy_obs
-                keys = list(obs_list[0].keys())
-                obs_tensors = [torch.stack([env_obs[key] for env_obs in obs_list]) for key in keys]
-                obs_tensor_noisy = self._observation_noise_model(torch.cat(obs_tensors, dim=-1))
-                obs_splits = torch.split(obs_tensor_noisy, [tensor.shape[-1] for tensor in obs_tensors], dim=-1)
-                obs_buf["policy"] = [
-                    {key: obs_splits[key_idx][env_idx] for key_idx, key in enumerate(keys)}
-                    for env_idx in range(len(obs_list))
-                ]
-            elif isinstance(policy_obs, torch.Tensor):
-                obs_buf["policy"] = self._observation_noise_model(policy_obs)
-
-        return obs_buf, reward_buf, terminated, truncated, extras
+        policy = observations["policy"]
+        if isinstance(policy, torch.Tensor):
+            observations["policy"] = self._observation_noise_model(policy)
+        elif policy:
+            keys = list(policy[0])
+            columns = [torch.stack([row[key] for row in policy]) for key in keys]
+            noisy = self._observation_noise_model(torch.cat(columns, dim=-1))
+            parts = noisy.split([column.shape[-1] for column in columns], dim=-1)
+            observations["policy"] = [
+                {key: part[i] for key, part in zip(keys, parts, strict=True)} for i in range(len(policy))
+            ]
+        return observations

@@ -127,11 +127,11 @@ class PullLeverEnvDefaultCfg(BaseEnvCfg):
 
     # environment assets - wall and lever are independent assets at the same level
     wall_position = (2.0, 0.0, 1.0)  # 2m in front of robot, 1m above ground
-    wall_rotation = (1, 0, 0, 0)
+    wall_rotation = (0, 0, 0, 1)
     wall: WallSceneCfg = WallSceneCfg()  # Default wall with size (0.1, 2.0, 2.0)
     wall_thickness = wall.size[0]
     wall_cfg: RigidObjectCfg = spawn_wall(
-        prim_path="/World/envs/env_.*/Wall",
+        prim_path="/World/envs/env_[^/]+/Wall",
         cfg=wall,
         translation=wall_position,
         orientation=wall_rotation,
@@ -149,7 +149,7 @@ class PullLeverEnvDefaultCfg(BaseEnvCfg):
     # Use pre-generated lever.usd file
     lever_usd_path = f"{LOCAL_ASSET_DIR}/objects/lever.usd"
     lever_object_cfg: ArticulationCfg = ArticulationCfg(
-        prim_path="/World/envs/env_.*/Lever",
+        prim_path="/World/envs/env_[^/]+/Lever",
         spawn=sim_utils.UsdFileCfg(
             usd_path=lever_usd_path,
             scale=(2.0, 2.0, 2.0),
@@ -165,7 +165,7 @@ class PullLeverEnvDefaultCfg(BaseEnvCfg):
         ),
         init_state=ArticulationCfg.InitialStateCfg(
             pos=lever_position,
-            rot=(0.7071, 0.0, -0.7071, 0.0),  # Rotate lever to be flush with wall (90° around Y)
+            rot=(0.0, -0.7071, 0.0, 0.7071),  # Rotate lever to be flush with wall (90° around Y)
             joint_pos={"lever_joint": 0.0},  # Initial joint position (lever at center, 0 = middle of range)
             joint_vel={},
         ),
@@ -198,7 +198,7 @@ class PullLeverEnvEECfg(PullLeverEnvDefaultCfg):
         asset = asset.replace(
             init_state=ArticulationCfg.InitialStateCfg(
                 pos=init_state.pos,
-                rot=(0.7071, 0.7071, 0.0, 0.0),
+                rot=(0.7071, 0.0, 0.0, 0.7071),
                 joint_pos=init_state.joint_pos,
                 joint_vel=init_state.joint_vel,
             )

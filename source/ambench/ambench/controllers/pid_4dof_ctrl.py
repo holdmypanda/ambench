@@ -20,7 +20,7 @@ from isaaclab.assets import Articulation
 
 from ambench.controllers.controller_cfg import BaseController
 from ambench.controllers.utils.control_utils import get_aggregate_physical_parameters
-
+from ambench.utils import policy_rotation
 
 @dataclass
 class PID4DOFGains:
@@ -164,7 +164,7 @@ class PID4DOFController(BaseController):
 
         # Reset rotation matrices
         quat_reset = default_root_state[:, 3:7]
-        R_d_reset = math_utils.matrix_from_quat(quat_reset)
+        R_d_reset = policy_rotation.matrix_from_quat(quat_reset)
         self.R_d_prev[env_ids] = R_d_reset
         self.R_d[env_ids] = R_d_reset
 
@@ -245,7 +245,7 @@ class PID4DOFController(BaseController):
             self.R_d = R_d.clone()
 
             # Update x_d quaternion from R_d (ensures consistency with position control)
-            quat_d_from_R_d = math_utils.quat_from_matrix(R_d)
+            quat_d_from_R_d = policy_rotation.quat_from_matrix(R_d)
             self.x_d[:, 3:7] = quat_d_from_R_d
             self.quat_d_prev = quat_d_from_R_d.clone()
 
@@ -321,7 +321,7 @@ class PID4DOFController(BaseController):
         pos = obs[:, 0:3]
         quat = obs[:, 3:7]
         lin_vel = obs[:, 7:10]
-        R = math_utils.matrix_from_quat(quat)
+        R = policy_rotation.matrix_from_quat(quat)
 
         # Unpack desired state
         pos_d = self.x_d[:, 0:3]
@@ -378,7 +378,7 @@ class PID4DOFController(BaseController):
         b_3d = torch.where(A_norm > 1e-6, A / (A_norm + 1e-8), default_b3c)
 
         # Compute desired body frame basis vectors
-        R_d_from_quat = math_utils.matrix_from_quat(quat_d)
+        R_d_from_quat = policy_rotation.matrix_from_quat(quat_d)
         b_1d = R_d_from_quat[:, :, 0]  # Desired x-axis from heading
 
         C = torch.cross(b_3d, b_1d, dim=1)
@@ -430,7 +430,7 @@ class PID4DOFController(BaseController):
         # Unpack current state
         quat = obs[:, 3:7]
         ang_vel = obs[:, 10:13]
-        R = math_utils.matrix_from_quat(quat)
+        R = policy_rotation.matrix_from_quat(quat)
 
         # Compute R_d_dot for angular velocity computation
         R_d_dot = torch.zeros_like(self.R_d)

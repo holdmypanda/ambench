@@ -13,7 +13,7 @@ import isaaclab.utils.math as math_utils
 import torch
 from isaaclab.assets import RigidObject
 from isaaclab.managers import SceneEntityCfg
-from omni.usd import get_context
+from isaaclab.sim.utils import get_current_stage
 from pxr import Gf, Sdf, UsdGeom, Vt
 
 if TYPE_CHECKING:
@@ -47,8 +47,8 @@ def randomize_hole_position_on_wall(
     hole: RigidObject = env.scene[hole_cfg.name]
 
     # Get wall pose (after randomization by the wall event)
-    wall_pos = wall.data.root_pos_w[env_ids]
-    wall_quat = wall.data.root_quat_w[env_ids]
+    wall_pos = wall.data.root_pos_w.torch[env_ids]
+    wall_quat = wall.data.root_quat_w.torch[env_ids]
 
     # Sample random offsets in YZ plane (in wall's local frame)
     n_envs = len(env_ids)
@@ -62,12 +62,8 @@ def randomize_hole_position_on_wall(
     # Transform hole center to world frame
     hole_center_world = wall_pos + math_utils.quat_apply(wall_quat, hole_center_local)
 
-    # Update hole position and orientation
-    hole.data.root_pos_w[env_ids] = hole_center_world
-    hole.data.root_quat_w[env_ids] = wall_quat
-
     # The hole is kinematic, so only its pose may be written.
-    hole.write_root_pose_to_sim(hole.data.root_pose_w[env_ids], env_ids=env_ids)
+    hole.write_root_pose_to_sim(torch.cat((hole_center_world, wall_quat), dim=-1), env_ids=env_ids)
 
 
 def randomize_hole_scale(
@@ -100,7 +96,7 @@ def randomize_hole_scale(
         env_ids = env_ids.cpu()
 
     # acquire stage
-    stage = get_context().get_stage()
+    stage = get_current_stage()
     # resolve prim paths for spawning and cloning
     prim_paths = sim_utils.find_matching_prim_paths(asset.cfg.prim_path)
 

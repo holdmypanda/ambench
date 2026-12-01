@@ -10,6 +10,7 @@ import torch
 from isaaclab.assets import Articulation
 
 from ambench.tasks.base.base_env import BaseEnv
+from ambench.utils import policy_rotation
 
 from .open_door_env_cfg import OpenDoorEnvDefaultCfg
 
@@ -33,7 +34,7 @@ class OpenDoor(BaseEnv):
 
     def _get_success(self) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
         """Return door-open success and subtask criteria."""
-        door_joint_pos = self.door.data.joint_pos[:, self.door_joint_idx]
+        door_joint_pos = self.door.data.joint_pos.torch[:, self.door_joint_idx]
         door_open_rad = torch.deg2rad(torch.tensor(self.cfg.door_opened_threshold_deg, device=self.device))
         door_opened = door_joint_pos > door_open_rad
         return door_opened, {
@@ -46,13 +47,15 @@ class OpenDoor(BaseEnv):
 
         # Get base and ee state for all environments
         # Shape: (num_envs, 13) = [pos(3), quat(4), lin_vel(3), ang_vel(3)]
-        ee_state = self.robot.data.body_link_state_w[:, self.ee_link_idx, :]
-        base_state = self.robot.data.body_link_state_w[:, self.base_link_idx, :]
-        gripper_state = self.robot.data.joint_pos[:, self.gripper_joint_ids]
+        ee_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, self.ee_link_idx, :])
+        base_state = policy_rotation.policy_body_state(
+            self.robot.data.body_link_state_w.torch[:, self.base_link_idx, :]
+        )
+        gripper_state = self.robot.data.joint_pos.torch[:, self.gripper_joint_ids]
 
         # Door state
-        door_joint_pos = self.door.data.joint_pos[:, self.door_joint_idx].unsqueeze(1)
-        door_pos = self.door.data.root_pos_w  # (num_envs, 3)
+        door_joint_pos = self.door.data.joint_pos.torch[:, self.door_joint_idx].unsqueeze(1)
+        door_pos = self.door.data.root_pos_w.torch  # (num_envs, 3)
 
         # Precompute batched observation components
         ee_pos = ee_state[:, 0:3]
@@ -67,8 +70,8 @@ class OpenDoor(BaseEnv):
         # Optional conversion to local frame in a vectorized manner
         # Arm joint states for manipulator robots (if applicable)
         if self.robot_io.has_arm:
-            arm_joint_pos = self.robot.data.joint_pos[:, self.arm_joint_ids]
-            arm_joint_vel = self.robot.data.joint_vel[:, self.arm_joint_ids]
+            arm_joint_pos = self.robot.data.joint_pos.torch[:, self.arm_joint_ids]
+            arm_joint_vel = self.robot.data.joint_vel.torch[:, self.arm_joint_ids]
         else:
             arm_joint_pos = None
             arm_joint_vel = None
@@ -116,14 +119,14 @@ class OpenDoor(BaseEnv):
         super()._reset_idx(env_ids)
 
         if env_ids is None or len(env_ids) == self.num_envs:
-            env_ids = self.robot._ALL_INDICES
+            env_ids = torch.arange(self.num_envs, device=self.device)
         elif not isinstance(env_ids, torch.Tensor):
             env_ids = torch.tensor(env_ids, device=self.device, dtype=torch.long)
 
         # Reset door joint position
         door_joint_pos, door_joint_vel = (
-            self.door.data.default_joint_pos[env_ids].clone(),
-            self.door.data.default_joint_vel[env_ids].clone(),
+            self.door.data.default_joint_pos.torch[env_ids].clone(),
+            self.door.data.default_joint_vel.torch[env_ids].clone(),
         )
         # Write to simulation
         self.door.write_joint_state_to_sim(door_joint_pos, door_joint_vel, None, env_ids)

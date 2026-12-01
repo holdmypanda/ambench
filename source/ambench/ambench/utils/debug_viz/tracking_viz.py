@@ -7,6 +7,8 @@ import torch
 from isaaclab.markers import VisualizationMarkers, VisualizationMarkersCfg
 from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR
 
+from ambench.utils import policy_rotation
+
 
 class TargetPoseVisualizer:
     """Runtime marker visualizer for desired target poses and scripted waypoints."""
@@ -59,12 +61,12 @@ class TargetPoseVisualizer:
 
         self.ee_target_visualizer.visualize(
             translations=desired_ee_pos.unsqueeze(0),
-            orientations=desired_ee_quat.unsqueeze(0),
+            orientations=policy_rotation.to_xyzw(desired_ee_quat.unsqueeze(0)),
         )
         if self.base_target_visualizer is not None:
             self.base_target_visualizer.visualize(
                 translations=desired_base_pos.unsqueeze(0),
-                orientations=desired_base_quat.unsqueeze(0),
+                orientations=policy_rotation.to_xyzw(desired_base_quat.unsqueeze(0)),
             )
 
     def visualize_waypoints(self, waypoints: list[dict], env_origin: torch.Tensor | None = None):
@@ -99,7 +101,7 @@ class TargetPoseVisualizer:
 
         self.waypoint_visualizer.visualize(
             translations=torch.stack(positions, dim=0),
-            orientations=torch.stack(orientations, dim=0),
+            orientations=policy_rotation.to_xyzw(torch.stack(orientations, dim=0)),
         )
 
         print(f"[TargetPoseVisualizer] Visualized {len(waypoints)} waypoints.")

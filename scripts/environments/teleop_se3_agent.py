@@ -13,6 +13,8 @@ from collections.abc import Callable
 
 from isaaclab.app import AppLauncher
 
+from ambench.utils.launcher import add_benchmark_launcher_args
+
 # Add argparse arguments before extending them with AppLauncher options.
 parser = argparse.ArgumentParser(description="Keyboard teleoperation for Isaac Lab environments.")
 parser.add_argument("--num_envs", type=int, default=1, help="Number of environments to simulate.")
@@ -29,7 +31,7 @@ parser.add_argument(
 parser.add_argument("--task", type=str, required=True, help="Name of the task.")
 parser.add_argument("--sensitivity", type=float, default=0.2, help="Sensitivity factor.")
 # Append AppLauncher CLI args before parsing.
-AppLauncher.add_app_launcher_args(parser)
+add_benchmark_launcher_args(parser)
 # Parse CLI arguments and enable cameras for runtime compatibility.
 args_cli = parser.parse_args()
 args_cli.enable_cameras = True

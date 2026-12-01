@@ -5,6 +5,7 @@
 import isaaclab.sim as sim_utils
 from isaaclab.assets import RigidObjectCfg
 from isaaclab.utils import configclass
+from isaaclab_physx.sim.spawners.materials import PhysxRigidBodyMaterialCfg
 
 ##
 # Scene definition
@@ -22,7 +23,7 @@ class WallSceneCfg:
         project_uvw=True,
     )
 
-    physics_material: sim_utils.RigidBodyMaterialCfg = sim_utils.RigidBodyMaterialCfg(
+    physics_material: PhysxRigidBodyMaterialCfg = PhysxRigidBodyMaterialCfg(
         static_friction=1.0, dynamic_friction=1.0, restitution=0.0
     )
 
@@ -48,7 +49,7 @@ def spawn_wall(
     if translation is None:
         translation = (0.0, 0.0, 0.0)
     if orientation is None:
-        orientation = (1.0, 0.0, 0.0, 0.0)
+        orientation = (0.0, 0.0, 0.0, 1.0)
 
     return RigidObjectCfg(
         prim_path=prim_path,

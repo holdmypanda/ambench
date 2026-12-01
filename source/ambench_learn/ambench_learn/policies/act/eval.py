@@ -13,6 +13,7 @@ from pathlib import Path
 import lerobot.policies.act.processor_act as lerobot_act_processor
 from isaaclab.app import AppLauncher
 
+from ambench.utils.launcher import add_benchmark_launcher_args, run_and_close
 from ambench_learn.data.action_resampling import (
     compute_stride,
     interpolate_absolute_action_for_execution,
@@ -80,7 +81,8 @@ parser.add_argument(
     default=None,
     help="Optional logical policy control rate to execute at below the raw env rate.",
 )
-AppLauncher.add_app_launcher_args(parser)
+parser.add_argument("--state-keys", nargs="+", help="Ordered observation keys used in the training dataset.")
+add_benchmark_launcher_args(parser)
 args_cli = parser.parse_args()
 try:
     validate_common_eval_args(args_cli)
@@ -148,6 +150,12 @@ def build_policy_observation_batch(
         state_rows.append(torch.cat(state_parts, dim=-1))
 
     observation = {"observation.state": torch.stack(state_rows, dim=0)}
+    expected = tuple(policy_cfg.input_features["observation.state"].shape)
+    if observation["observation.state"].shape[1:] != expected:
+        raise ValueError(
+            f"State keys {state_keys} produced {observation['observation.state'].shape[1:]}, expected {expected}. Set"
+            " --state-keys to the training dataset order."
+        )
     for feature_key, feature in policy_cfg.image_features.items():
         camera_name = policy_feature_to_camera_name(feature_key)
         expected_shape = tuple(feature.shape) if feature.shape is not None else None
@@ -477,7 +485,7 @@ def main() -> None:
 
     env = gym.make(env_name, cfg=env_cfg).unwrapped
     video_camera_names = validate_video_camera_names(env, args_cli.video_camera_names) if args_cli.save_video else []
-    state_keys = (
+    state_keys = args_cli.state_keys or (
         ["base_pos", "base_quat", "arm_joint_pos", "gripper_width"]
         if resolved_policy_action_representation == "base_joint_relative"
         else ["ee_pos", "ee_quat", "gripper_width"]
@@ -548,7 +556,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    finally:
-        simulation_app.close()
+    run_and_close(main, simulation_app)

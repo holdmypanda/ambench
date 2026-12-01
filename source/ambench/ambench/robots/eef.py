@@ -28,7 +28,7 @@ END_EFFECTOR_CONFIG = ArticulationCfg(
     ),
     init_state=ArticulationCfg.InitialStateCfg(
         pos=(0.0, 0.0, 1.0),
-        rot=(1.0, 0.0, 0.0, 0.0),
+        rot=(0.0, 0.0, 0.0, 1.0),
         joint_pos={
             "arm_lfinger_joint": 0.001,
             "arm_rfinger_joint": 0.001,
@@ -59,7 +59,7 @@ class EndEffectorRobotSpecCfg(RobotSpecCfg):
     """Specification for the free end-effector test articulation."""
 
     robot_id: str = "end_effector"
-    asset: ArticulationCfg = END_EFFECTOR_CONFIG.replace(prim_path="/World/envs/env_.*/Robot")
+    asset: ArticulationCfg = END_EFFECTOR_CONFIG.replace(prim_path="/World/envs/env_[^/]+/Robot")
     control_body_name: str = "ee_link"
     base_body_name: str = "ee_link"
     ee_body_name: str = "ee_link"

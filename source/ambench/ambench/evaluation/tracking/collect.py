@@ -13,6 +13,7 @@ import isaaclab.utils.math as math_utils
 import numpy as np
 import torch
 
+from ambench.utils import policy_rotation
 
 def _vector(value: Any, *, dtype=np.float64) -> np.ndarray | None:
     if value is None:
@@ -49,14 +50,14 @@ def _quat_error_rad(quat_a_wxyz: Any, quat_b_wxyz: Any) -> float:
     quat_b = _quat_tensor(quat_b_wxyz)
     if quat_a is None or quat_b is None:
         return float("nan")
-    return float(math_utils.quat_error_magnitude(quat_a, quat_b).detach().cpu().item())
+    return float(policy_rotation.quat_error_magnitude(quat_a, quat_b).detach().cpu().item())
 
 
 def _tilt_from_quat_wxyz(quat_wxyz: Any) -> float:
     quat = _quat_tensor(quat_wxyz)
     if quat is None:
         return float("nan")
-    roll, pitch, _ = math_utils.euler_xyz_from_quat(quat)
+    roll, pitch, _ = policy_rotation.euler_xyz_from_quat(quat)
     return float(torch.linalg.vector_norm(torch.stack((roll, pitch))).detach().cpu().item())
 
 
@@ -92,12 +93,12 @@ class TrackingCollector:
         if arm_reach is not None and arm_reach > 0.0:
             return float(arm_reach)
         try:
-            ee_pos = self.env_unwrapped.robot.data.body_link_state_w[
+            ee_pos = self.env_unwrapped.robot.data.body_link_state_w.torch[
                 self.env_idx,
                 self.env_unwrapped.ee_link_idx,
                 0:3,
             ]
-            base_pos = self.env_unwrapped.robot.data.body_link_state_w[
+            base_pos = self.env_unwrapped.robot.data.body_link_state_w.torch[
                 self.env_idx,
                 self.env_unwrapped.base_link_idx,
                 0:3,

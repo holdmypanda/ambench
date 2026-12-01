@@ -5,6 +5,8 @@
 import isaaclab.utils.math as math_utils
 import torch
 
+from ambench.utils import policy_rotation
+
 from .base import BasePolicy, Waypoint
 
 
@@ -111,7 +113,7 @@ class LemonHarvestingPolicy(BasePolicy):
 
         # Tilt down for visibility
         pitch_down_rad = torch.tensor(self.tilt_pitch_rad, device=self.device)
-        tilt_quat = math_utils.quat_from_euler_xyz(
+        tilt_quat = policy_rotation.quat_from_euler_xyz(
             torch.tensor([0.0], device=self.device),
             pitch_down_rad.unsqueeze(0),
             torch.tensor([0.0], device=self.device),

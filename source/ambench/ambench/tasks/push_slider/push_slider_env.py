@@ -10,6 +10,7 @@ import torch
 from isaaclab.assets import Articulation, RigidObject
 
 from ambench.tasks.base.base_env import BaseEnv
+from ambench.utils import policy_rotation
 
 from .push_slider_env_cfg import PushSliderEnvDefaultCfg
 
@@ -36,8 +37,8 @@ class PushSlider(BaseEnv):
 
     def _get_success(self) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
         """Return slider-pushed success and subtask criteria."""
-        slider_joint_pos = self.slider.data.joint_pos[:, self.slider_joint_idx]
-        slider_start_pos = self.slider.data.default_joint_pos[:, self.slider_joint_idx]
+        slider_joint_pos = self.slider.data.joint_pos.torch[:, self.slider_joint_idx]
+        slider_start_pos = self.slider.data.default_joint_pos.torch[:, self.slider_joint_idx]
         slider_engaged_distance = ENGAGEMENT_THRESHOLD_RATIO * (self.cfg.slider_pushed_threshold - slider_start_pos)
         slider_pushed = slider_joint_pos >= self.cfg.slider_pushed_threshold
         return slider_pushed, {
@@ -49,12 +50,14 @@ class PushSlider(BaseEnv):
         """Compute observations for the policy."""
         # Get base and ee state for all environments
         # Shape: (num_envs, 13) = [pos(3), quat(4), lin_vel(3), ang_vel(3)]
-        ee_state = self.robot.data.body_link_state_w[:, self.ee_link_idx, :]
-        base_state = self.robot.data.body_link_state_w[:, self.base_link_idx, :]
-        gripper_state = self.robot.data.joint_pos[:, self.gripper_joint_ids]
+        ee_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, self.ee_link_idx, :])
+        base_state = policy_rotation.policy_body_state(
+            self.robot.data.body_link_state_w.torch[:, self.base_link_idx, :]
+        )
+        gripper_state = self.robot.data.joint_pos.torch[:, self.gripper_joint_ids]
 
         # Slider state
-        slider_pos = self.slider.data.joint_pos[:, self.slider_joint_idx].unsqueeze(1)
+        slider_pos = self.slider.data.joint_pos.torch[:, self.slider_joint_idx].unsqueeze(1)
         slider_pushed = (slider_pos >= self.cfg.slider_pushed_threshold).float()
 
         # Precompute batched observation components
@@ -69,8 +72,8 @@ class PushSlider(BaseEnv):
         gripper_widths = torch.sum(gripper_state, dim=1)
         # Arm joint states for manipulator robots (if applicable)
         if self.robot_io.has_arm:
-            arm_joint_pos = self.robot.data.joint_pos[:, self.arm_joint_ids]
-            arm_joint_vel = self.robot.data.joint_vel[:, self.arm_joint_ids]
+            arm_joint_pos = self.robot.data.joint_pos.torch[:, self.arm_joint_ids]
+            arm_joint_vel = self.robot.data.joint_vel.torch[:, self.arm_joint_ids]
         else:
             arm_joint_pos = None
             arm_joint_vel = None
@@ -117,12 +120,12 @@ class PushSlider(BaseEnv):
         super()._reset_idx(env_ids)
 
         if env_ids is None or len(env_ids) == self.num_envs:
-            env_ids = self.robot._ALL_INDICES
+            env_ids = torch.arange(self.num_envs, device=self.device)
         elif not isinstance(env_ids, torch.Tensor):
             env_ids = torch.tensor(env_ids, device=self.device, dtype=torch.long)
 
         slider_joint_pos, slider_joint_vel = (
-            self.slider.data.default_joint_pos[env_ids].clone(),
-            self.slider.data.default_joint_vel[env_ids].clone(),
+            self.slider.data.default_joint_pos.torch[env_ids].clone(),
+            self.slider.data.default_joint_vel.torch[env_ids].clone(),
         )
         self.slider.write_joint_state_to_sim(slider_joint_pos, slider_joint_vel, None, env_ids)

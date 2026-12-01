@@ -87,7 +87,7 @@ def _robot_spec(actuator: RotorActuatorCfg) -> SimpleNamespace:
         aerodynamics=None,
     )
     return SimpleNamespace(
-        asset=SimpleNamespace(prim_path="/World/envs/env_.*/Robot"),
+        asset=SimpleNamespace(prim_path="/World/envs/env_[^/]+/Robot"),
         control_body_name="base_link",
         base_body_name="base_link",
         ee_body_name=None,

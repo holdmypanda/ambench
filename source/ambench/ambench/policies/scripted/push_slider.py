@@ -4,6 +4,8 @@
 
 import isaaclab.utils.math as math_utils
 
+from ambench.utils import policy_rotation
+
 from ..utils import compute_wall_aligned_quat, compute_wall_axes
 from .base import BasePolicy, Waypoint
 
@@ -23,10 +25,10 @@ class PushSliderPolicy(BasePolicy):
         slider = env.scene["slider"]
         wall = env.scene["wall"]
 
-        wall_quat = wall.data.root_quat_w[env_id]
+        wall_quat = policy_rotation.to_wxyz(wall.data.root_quat_w.torch[env_id])
 
         slider_link_idx = slider.find_bodies("Slider")[0][0]
-        slider_pos_w = slider.data.body_pos_w[env_id, slider_link_idx]
+        slider_pos_w = slider.data.body_pos_w.torch[env_id, slider_link_idx]
 
         env_origin = env.scene.env_origins[env_id]
         slider_pos_local_frame = slider_pos_w - env_origin

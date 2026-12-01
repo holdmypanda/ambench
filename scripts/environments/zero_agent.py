@@ -12,6 +12,8 @@ import argparse
 
 from isaaclab.app import AppLauncher
 
+from ambench.utils.launcher import add_benchmark_launcher_args
+
 # Add argparse arguments before extending them with AppLauncher options.
 parser = argparse.ArgumentParser(description="Zero agent for Isaac Lab environments.")
 parser.add_argument(
@@ -31,7 +33,7 @@ parser.add_argument(
     ),
 )
 # Append AppLauncher CLI args before parsing.
-AppLauncher.add_app_launcher_args(parser)
+add_benchmark_launcher_args(parser)
 # Parse CLI arguments and enable cameras for runtime compatibility.
 args_cli = parser.parse_args()
 args_cli.enable_cameras = True
@@ -54,6 +56,7 @@ import ambench.tasks  # noqa: F401
 from ambench.recording import RecordVideo
 from ambench.recording.paths import resolve_video_dir, task_id_to_output_name
 from ambench.tasks.base.base_env import BaseEnv
+from ambench.utils import policy_rotation
 from ambench.utils.pprint import pprint
 
 
@@ -106,7 +109,7 @@ def main() -> None:
             # Compute zero actions.
             init_state = env_unwrapped.robot.cfg.init_state
             init_pos = torch.tensor(init_state.pos, device=env_unwrapped.device)
-            init_quat = torch.tensor(init_state.rot, device=env_unwrapped.device)
+            init_quat = policy_rotation.to_wxyz(torch.tensor(init_state.rot, device=env_unwrapped.device))
             action = torch.zeros(action_shape, device=env_unwrapped.device)
             action[..., 0:3] = init_pos
             action[..., 3:7] = init_quat

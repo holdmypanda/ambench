@@ -5,6 +5,8 @@
 import isaaclab.utils.math as math_utils
 import torch
 
+from ambench.utils import policy_rotation
+
 from ..utils import compute_wall_axes
 from .base import BasePolicy, Waypoint
 
@@ -96,7 +98,7 @@ class RotateValvePolicy(BasePolicy):
         curr_grip = curr_waypoint.gripper
         next_grip = next_waypoint.gripper
 
-        quat = math_utils.quat_slerp(curr_quat, next_quat, t_frac)
+        quat = policy_rotation.quat_slerp(curr_quat, next_quat, t_frac)
         gripper = curr_grip + (next_grip - curr_grip) * t_frac
         return xyz, quat, gripper
 
@@ -115,7 +117,7 @@ class RotateValvePolicy(BasePolicy):
 
         # Get wall orientation and compute axes
         wall = env.scene["wall"]
-        wall_quat = wall.data.root_quat_w[env_id]
+        wall_quat = policy_rotation.to_wxyz(wall.data.root_quat_w.torch[env_id])
         wall_normal, wall_y_axis, wall_z_axis = compute_wall_axes(wall_quat)
 
         # Compute waypoint positions
@@ -124,7 +126,7 @@ class RotateValvePolicy(BasePolicy):
 
         # End position: offset along wall's Z axis in wall's local frame
         valve_end_pos_local = torch.tensor([0.0, 0.0, self.valve_arc_length], dtype=torch.float32, device=self.device)
-        valve_end_pos = grasp_pos + math_utils.quat_apply(
+        valve_end_pos = grasp_pos + policy_rotation.quat_apply(
             wall_quat.unsqueeze(0), valve_end_pos_local.unsqueeze(0)
         ).squeeze(0)
 

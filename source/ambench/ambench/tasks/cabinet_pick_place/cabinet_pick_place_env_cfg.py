@@ -54,7 +54,7 @@ class CabinetPickPlaceEnvDefaultCfg(BaseEnvCfg):
     # Cabinet configuration
     pulling_door_position = (1.5, 0.0, 0.0)
     pulling_door_cfg: ArticulationCfg = ArticulationCfg(
-        prim_path="/World/envs/env_.*/Cabinet",
+        prim_path="/World/envs/env_[^/]+/Cabinet",
         articulation_root_prim_path="/pulling_cabinet/pulling_cabinet",
         spawn=sim_utils.UsdFileCfg(
             usd_path=f"{LOCAL_ASSET_DIR}/objects/cabinet.usd",
@@ -93,7 +93,7 @@ class CabinetPickPlaceEnvDefaultCfg(BaseEnvCfg):
     )  # Hand-tuned shelf pose from the previous stable reset configuration.
 
     can_cfg: RigidObjectCfg = RigidObjectCfg(
-        prim_path="/World/envs/env_.*/Can",
+        prim_path="/World/envs/env_[^/]+/Can",
         spawn=sim_utils.UsdFileCfg(
             usd_path=f"{LOCAL_ASSET_DIR}/objects/cabinet_can/can.usd",
             scale=(1.0, 1.0, 1.0),

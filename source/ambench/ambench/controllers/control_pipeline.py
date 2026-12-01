@@ -10,7 +10,6 @@ from dataclasses import MISSING
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
-import isaaclab.utils.math as math_utils
 import torch
 from isaaclab.utils import configclass
 
@@ -25,6 +24,7 @@ from ambench.controllers.pyroki_ik_ctrl import (
     ik_compute,
 )
 from ambench.robots.robot_io import RobotCommand
+from ambench.utils import policy_rotation
 
 if TYPE_CHECKING:
     from ambench.tasks.base.base_env import BaseEnv
@@ -95,8 +95,8 @@ class ControlPipeline:
         self.ee_cmd_quat_w = actions[:, 3:7]
 
     def _body_state_observation(self, body_idx: int) -> torch.Tensor:
-        state_w = self.env.robot.data.body_link_state_w[:, body_idx, :]
-        ang_vel_b = math_utils.quat_apply_inverse(state_w[:, 3:7], state_w[:, 10:13])
+        state_w = policy_rotation.policy_body_state(self.env.robot.data.body_link_state_w.torch[:, body_idx, :])
+        ang_vel_b = policy_rotation.quat_apply_inverse(state_w[:, 3:7], state_w[:, 10:13])
         return torch.cat([state_w[:, :10], ang_vel_b], dim=-1)
 
     def _command(
@@ -107,7 +107,7 @@ class ControlPipeline:
     ) -> RobotCommand:
         motor_arm_targets = self.env.robot_io.motor_arm_targets
         if output.motor_arm_angles is not None:
-            limits = self.env.robot.data.soft_joint_pos_limits[0, self.env.robot_io.motor_arm_joint_ids, :]
+            limits = self.env.robot.data.soft_joint_pos_limits.torch[0, self.env.robot_io.motor_arm_joint_ids, :]
             motor_arm_targets = torch.clamp(output.motor_arm_angles, limits[:, 0], limits[:, 1])
             self.env.robot_io.motor_arm_targets = motor_arm_targets
 
@@ -137,7 +137,9 @@ class ControlPipeline:
         self.is_first_step[env_ids] = True
         ee_link_idx = self.env.robot_io.ee_link_idx
         if ee_link_idx is not None:
-            ee_state_w = self.env.robot.data.body_link_state_w[env_ids, ee_link_idx, :]
+            ee_state_w = policy_rotation.policy_body_state(
+                self.env.robot.data.body_link_state_w.torch[env_ids, ee_link_idx, :]
+            )
             self.ee_cmd_pos_w[env_ids] = ee_state_w[:, :3]
             self.ee_cmd_quat_w[env_ids] = self.env.robot_io.link_to_command_quat(ee_state_w[:, 3:7])
 
@@ -202,7 +204,7 @@ class ManipulatorMPCPipeline(ControlPipeline):
     def process(self, actions: torch.Tensor) -> RobotCommand:
         self._update_ee_target(actions)
         base_obs = self._body_state_observation(self.env.robot_io.base_link_idx)
-        arm_state = self.env.robot.data.joint_pos[:, self.env.robot_io.arm_joint_ids]
+        arm_state = self.env.robot.data.joint_pos.torch[:, self.env.robot_io.arm_joint_ids]
         obs = torch.cat([base_obs, arm_state], dim=-1)
         self.controller.compute_desired_states(self.ee_cmd_pos_w, self.ee_cmd_quat_w, self.is_first_step)
         self.controller.update_pos_max_from_wall(env=self.env)

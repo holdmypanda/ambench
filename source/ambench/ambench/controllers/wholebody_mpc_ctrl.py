@@ -23,6 +23,7 @@ from ambench.controllers.utils.mpc_utils import (
     rotation_matrix_from_euler_ca,
     rpy_to_rotation_matrix,
 )
+from ambench.utils import policy_rotation
 
 DEGREE_TO_RADIAN = np.pi / 180.0
 
@@ -895,8 +896,8 @@ class WholeBodyMPCController(BaseController):
         if not_first.any():
             lin_vel_d[not_first] = (target_pos[not_first] - pos_d_prev[not_first]) / self.dt
 
-            quat_prev_inv = math_utils.quat_conjugate(quat_prev[not_first])
-            quat_rel = math_utils.quat_mul(target_quat[not_first], quat_prev_inv)
+            quat_prev_inv = policy_rotation.quat_conjugate(quat_prev[not_first])
+            quat_rel = policy_rotation.quat_mul(target_quat[not_first], quat_prev_inv)
 
             quat_rel_w = quat_rel[:, 0:1]
             quat_rel_xyz = quat_rel[:, 1:4]
@@ -934,7 +935,7 @@ class WholeBodyMPCController(BaseController):
         base_ang_vel = obs[:, 10:13]
         arm_q = obs[:, 13:17]
 
-        base_roll, base_pitch, base_yaw = math_utils.euler_xyz_from_quat(base_quat)
+        base_roll, base_pitch, base_yaw = policy_rotation.euler_xyz_from_quat(base_quat)
         base_euler = torch.stack([base_roll, base_pitch, base_yaw], dim=1)
 
         force_out = torch.zeros((self.num_envs, 3), device=self.device)
@@ -981,7 +982,7 @@ class WholeBodyMPCController(BaseController):
 
             self.x_d[e, 0:3] = torch.tensor(p_opt, device=self.device)
             base_roll_o, base_pitch_o, base_yaw_o = torch.tensor(base_euler_opt, device=self.device)
-            self.x_d[e, 3:7] = math_utils.quat_from_euler_xyz(base_roll_o, base_pitch_o, base_yaw_o)
+            self.x_d[e, 3:7] = policy_rotation.quat_from_euler_xyz(base_roll_o, base_pitch_o, base_yaw_o)
 
             self.u_prev[e, 0:3] = force_cmd
             self.u_prev[e, 3:6] = torque_cmd
@@ -1011,7 +1012,7 @@ class WholeBodyMPCController(BaseController):
         max_x_limits = {}
 
         if hasattr(env.unwrapped, "wall") and env.unwrapped.wall is not None:
-            wall_pos_all = env.unwrapped.wall.data.root_pos_w.cpu().numpy()
+            wall_pos_all = env.unwrapped.wall.data.root_pos_w.torch.cpu().numpy()
             wall_size = env.unwrapped.cfg.wall.size
             wall_thickness = float(wall_size[0])
 
@@ -1021,7 +1022,7 @@ class WholeBodyMPCController(BaseController):
                 max_x_limits[e] = wall_front_face_x - float(safety_margin)
 
         elif hasattr(env.unwrapped, "pulling_door") and env.unwrapped.pulling_door is not None:
-            door_pos_all = env.unwrapped.pulling_door.data.root_pos_w.cpu().numpy()
+            door_pos_all = env.unwrapped.pulling_door.data.root_pos_w.torch.cpu().numpy()
 
             for e in range(self.num_envs):
                 door_pos = door_pos_all[e]

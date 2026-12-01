@@ -7,6 +7,8 @@
 import isaaclab.utils.math as math_utils
 import torch
 
+from ambench.utils import policy_rotation
+
 from .base import BasePolicy, Waypoint
 
 
@@ -46,19 +48,19 @@ class TossBallPolicy(BasePolicy):
         release_pitch_delta = math_utils.sample_uniform(lower=-0.04, upper=0.04, size=1, device=self.device).item()
         load_pitch_delta = math_utils.sample_uniform(lower=-0.05, upper=0.05, size=1, device=self.device).item()
 
-        pitch_down_move_quat = math_utils.quat_from_euler_xyz(
+        pitch_down_move_quat = policy_rotation.quat_from_euler_xyz(
             torch.tensor([0.0], device=self.device),
             torch.tensor([torch.pi / 5.0], device=self.device),
             torch.tensor([0.0], device=self.device),
         )[0]
 
-        pitch_down_quat = math_utils.quat_from_euler_xyz(
+        pitch_down_quat = policy_rotation.quat_from_euler_xyz(
             torch.tensor([0.0], device=self.device),
             torch.tensor([torch.pi / 3.0 + load_pitch_delta], device=self.device),
             torch.tensor([0.0], device=self.device),
         )[0]
 
-        pitch_down_release_quat = math_utils.quat_from_euler_xyz(
+        pitch_down_release_quat = policy_rotation.quat_from_euler_xyz(
             torch.tensor([0.0], device=self.device),
             torch.tensor([0.0 + release_pitch_delta], device=self.device),
             torch.tensor([0.0], device=self.device),

@@ -91,7 +91,7 @@ OMNI_HEXA_CONFIG = ArticulationCfg(
     ),
     init_state=ArticulationCfg.InitialStateCfg(
         pos=(0.0, 0.0, 1.0),
-        rot=(1.0, 0.0, 0.0, 0.0),
+        rot=(0.0, 0.0, 0.0, 1.0),
         joint_pos={
             "base_motor_arm1": INIT_MOTOR_ARM_ANGLES[0],
             "base_motor_arm2": INIT_MOTOR_ARM_ANGLES[1],
@@ -239,7 +239,7 @@ class OmniHexaRobotSpecCfg(RobotSpecCfg):
     """Specification for the variable-tilt Omni-Hexa."""
 
     robot_id: str = "omni_hexa"
-    asset: ArticulationCfg = OMNI_HEXA_CONFIG.replace(prim_path="/World/envs/env_.*/Robot")
+    asset: ArticulationCfg = OMNI_HEXA_CONFIG.replace(prim_path="/World/envs/env_[^/]+/Robot")
     control_body_name: str = "base_link"
     base_body_name: str = "base_link"
     ee_body_name: str = "end_effector"

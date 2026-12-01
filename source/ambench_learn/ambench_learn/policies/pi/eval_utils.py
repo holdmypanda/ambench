@@ -159,7 +159,7 @@ def build_openpi_example(
     if "gripper_width" in obs_i:
         gripper_width = _tensor_to_numpy(obs_i["gripper_width"], shape=(1,))
     elif hasattr(env.unwrapped, "gripper_joint_ids"):
-        joint_pos = env.unwrapped.robot.data.joint_pos[env_index, env.unwrapped.gripper_joint_ids]
+        joint_pos = env.unwrapped.robot.data.joint_pos.torch[env_index, env.unwrapped.gripper_joint_ids]
         joint_pos = joint_pos.detach().to(torch.float32)
         gripper_width = joint_pos.mean().reshape(1).cpu().numpy().astype(np.float32, copy=False)
     else:

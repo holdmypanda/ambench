@@ -13,10 +13,16 @@ It prints the name of the environment, the entry point and the config file.
 
 """Launch Isaac Sim before importing the rest of the runtime stack."""
 
+import argparse
+
 from isaaclab.app import AppLauncher
 
+from ambench.utils.launcher import add_benchmark_launcher_args
+
 # Launch Isaac Sim through AppLauncher.
-app_launcher = AppLauncher(headless=True)
+parser = argparse.ArgumentParser(description="List the registered AM-Bench environments.")
+add_benchmark_launcher_args(parser, gui=False)
+app_launcher = AppLauncher(parser.parse_args())
 simulation_app = app_launcher.app
 
 """Everything below runs after the simulator has been launched."""

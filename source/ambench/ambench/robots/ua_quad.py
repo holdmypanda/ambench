@@ -56,7 +56,7 @@ UA_QUAD_CONFIG = ArticulationCfg(
     ),
     init_state=ArticulationCfg.InitialStateCfg(
         pos=(0.0, 0.0, 1.0),
-        rot=(1.0, 0.0, 0.0, 0.0),
+        rot=(0.0, 0.0, 0.0, 1.0),
         joint_pos={
             "arm_link1_yaw_joint": 0.0,
             "arm_link2_pitch_joint": 0.0,
@@ -168,7 +168,7 @@ class UAQuadRobotSpecCfg(RobotSpecCfg):
     """Specification for the under-actuated quadrotor platform."""
 
     robot_id: str = "ua_quad"
-    asset: ArticulationCfg = UA_QUAD_CONFIG.replace(prim_path="/World/envs/env_.*/Robot")
+    asset: ArticulationCfg = UA_QUAD_CONFIG.replace(prim_path="/World/envs/env_[^/]+/Robot")
     control_body_name: str = "base_link"
     base_body_name: str = "base_link"
     ee_body_name: str = "ee_link"

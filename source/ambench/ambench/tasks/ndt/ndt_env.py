@@ -10,6 +10,7 @@ import torch
 from isaaclab.assets import RigidObject
 
 from ambench.tasks.base.base_env import BaseEnv
+from ambench.utils import policy_rotation
 
 from .ndt_env_cfg import NDTEnvDefaultCfg
 
@@ -34,12 +35,12 @@ class NDT(BaseEnv):
     def _setup_scene(self):
         # These raw USDs must exist before BaseEnv clones the environment.
         self.cfg.scene_usd_cfg.func(
-            "/World/envs/env_.*/Scene",
+            "/World/envs/env_[^/]+/Scene",
             self.cfg.scene_usd_cfg,
             translation=self.cfg.scene_translation,
         )
         self.cfg.marker_usd_cfg.func(
-            "/World/envs/env_.*/Marker",
+            "/World/envs/env_[^/]+/Marker",
             self.cfg.marker_usd_cfg,
             translation=self.cfg.marker_translation,
             orientation=self.cfg.marker_orientation,
@@ -52,7 +53,7 @@ class NDT(BaseEnv):
 
     def check_success(self) -> torch.Tensor:
         """Check whether the inspection target has been held long enough."""
-        ee_pos = self.robot.data.body_link_state_w[:, self.ee_link_idx, 0:3] - self.scene.env_origins
+        ee_pos = self.robot.data.body_link_state_w.torch[:, self.ee_link_idx, 0:3] - self.scene.env_origins
         goal_pos = self._goal_pos.expand(self.num_envs, -1)
 
         x_dist = torch.abs(ee_pos[:, 0] - goal_pos[:, 0])
@@ -73,9 +74,11 @@ class NDT(BaseEnv):
         """Compute observations for the policy."""
 
         env_origins = self.scene.env_origins
-        ee_state = self.robot.data.body_link_state_w[:, self.ee_link_idx, :]
-        base_state = self.robot.data.body_link_state_w[:, self.base_link_idx, :]
-        gripper_state = self.robot.data.joint_pos[:, self.gripper_joint_ids]
+        ee_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, self.ee_link_idx, :])
+        base_state = policy_rotation.policy_body_state(
+            self.robot.data.body_link_state_w.torch[:, self.base_link_idx, :]
+        )
+        gripper_state = self.robot.data.joint_pos.torch[:, self.gripper_joint_ids]
         goal_pos = self._goal_pos.expand(self.num_envs, -1)
 
         # Convert positions to environment-local frame.
@@ -90,8 +93,8 @@ class NDT(BaseEnv):
         gripper_widths = torch.sum(gripper_state, dim=1)
 
         if self.robot_io.has_arm:
-            arm_joint_pos = self.robot.data.joint_pos[:, self.arm_joint_ids]
-            arm_joint_vel = self.robot.data.joint_vel[:, self.arm_joint_ids]
+            arm_joint_pos = self.robot.data.joint_pos.torch[:, self.arm_joint_ids]
+            arm_joint_vel = self.robot.data.joint_vel.torch[:, self.arm_joint_ids]
         else:
             arm_joint_pos = None
             arm_joint_vel = None
@@ -128,7 +131,7 @@ class NDT(BaseEnv):
         super()._reset_idx(env_ids)
 
         if env_ids is None or len(env_ids) == self.num_envs:
-            env_ids = self.robot._ALL_INDICES
+            env_ids = torch.arange(self.num_envs, device=self.device)
         elif not isinstance(env_ids, torch.Tensor):
             env_ids = torch.as_tensor(env_ids, device=self.device, dtype=torch.long)
 

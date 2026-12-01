@@ -45,7 +45,7 @@ UA_HEXA_CONFIG = ArticulationCfg(
     ),
     init_state=ArticulationCfg.InitialStateCfg(
         pos=(0.0, 0.0, 1.0),
-        rot=(1.0, 0.0, 0.0, 0.0),
+        rot=(0.0, 0.0, 0.0, 1.0),
         joint_pos={
             "arm_link1_pitch_joint": 0.0,
             "arm_link2_pitch_joint": 0.0,
@@ -133,7 +133,7 @@ class UAHexaRobotSpecCfg(RobotSpecCfg):
     """Specification for the under-actuated hexarotor platform."""
 
     robot_id: str = "ua_hexa"
-    asset: ArticulationCfg = UA_HEXA_CONFIG.replace(prim_path="/World/envs/env_.*/Robot")
+    asset: ArticulationCfg = UA_HEXA_CONFIG.replace(prim_path="/World/envs/env_[^/]+/Robot")
     control_body_name: str = "base_link"
     base_body_name: str = "base_link"
     ee_body_name: str = "ee_link"

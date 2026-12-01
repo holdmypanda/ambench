@@ -10,6 +10,7 @@ from isaaclab.assets import RigidObject
 from pxr import UsdPhysics
 
 from ambench.tasks.base.base_env import BaseEnv
+from ambench.utils import policy_rotation
 
 from .lemon_harvesting_env_cfg import LemonHarvestingEnvDefaultCfg
 
@@ -66,7 +67,7 @@ class LemonHarvesting(BaseEnv):
     def _get_success(self) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
         """Return lemon-delivery success and subtask criteria."""
         in_goal_region = self._is_lemon_in_container()
-        gripper_width = self.robot.data.joint_pos[:, self.gripper_joint_ids].sum(dim=1)
+        gripper_width = self.robot.data.joint_pos.torch[:, self.gripper_joint_ids].sum(dim=1)
         gripper_open = gripper_width > self.cfg.gripper_open_threshold
         lemon_delivered_released = in_goal_region & gripper_open
         return lemon_delivered_released, {
@@ -75,17 +76,17 @@ class LemonHarvesting(BaseEnv):
         }
 
     def _is_lemon_in_container(self) -> torch.Tensor:
-        lemon_pos = self.lemon_object.data.root_pos_w
-        container_pos = self.container.data.root_pos_w
+        lemon_pos = self.lemon_object.data.root_pos_w.torch
+        container_pos = self.container.data.root_pos_w.torch
         goal_region_min = container_pos + self._container_goal_region_min_offset
         goal_region_max = container_pos + self._container_goal_region_max_offset
         return ((lemon_pos >= goal_region_min) & (lemon_pos <= goal_region_max)).all(dim=1)
 
     def _update_lemon_grasped_and_detached(self) -> torch.Tensor:
-        lemon_pos = self.lemon_object.data.root_pos_w
-        ee_state = self.robot.data.body_link_state_w[:, self.ee_link_idx, :]
+        lemon_pos = self.lemon_object.data.root_pos_w.torch
+        ee_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, self.ee_link_idx, :])
         gripper_tip_pos = self.robot_io.compute_tool_tip_pos_w(ee_state)
-        gripper_width = self.robot.data.joint_pos[:, self.gripper_joint_ids].sum(dim=1)
+        gripper_width = self.robot.data.joint_pos.torch[:, self.gripper_joint_ids].sum(dim=1)
 
         gripper_closed = gripper_width < self.cfg.gripper_closed_threshold
         lemon_near_gripper = torch.norm(lemon_pos - gripper_tip_pos, dim=-1) < self.cfg.grasp_distance_threshold
@@ -117,10 +118,12 @@ class LemonHarvesting(BaseEnv):
 
     def _get_observations(self) -> dict:
         """Compute per-environment policy observations."""
-        ee_state = self.robot.data.body_link_state_w[:, self.ee_link_idx, :]
-        base_state = self.robot.data.body_link_state_w[:, self.base_link_idx, :]
-        lemon_pos = self.lemon_object.data.root_pos_w
-        container_pos = self.container.data.root_pos_w
+        ee_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, self.ee_link_idx, :])
+        base_state = policy_rotation.policy_body_state(
+            self.robot.data.body_link_state_w.torch[:, self.base_link_idx, :]
+        )
+        lemon_pos = self.lemon_object.data.root_pos_w.torch
+        container_pos = self.container.data.root_pos_w.torch
 
         ee_pos = ee_state[:, 0:3]
         ee_quat = ee_state[:, 3:7]
@@ -130,11 +133,11 @@ class LemonHarvesting(BaseEnv):
         base_quat = base_state[:, 3:7]
         base_lin_vel = base_state[:, 7:10]
         base_ang_vel = base_state[:, 10:13]
-        gripper_widths = self.robot.data.joint_pos[:, self.gripper_joint_ids].sum(dim=1)
+        gripper_widths = self.robot.data.joint_pos.torch[:, self.gripper_joint_ids].sum(dim=1)
 
         if self.robot_io.has_arm:
-            arm_joint_pos = self.robot.data.joint_pos[:, self.arm_joint_ids]
-            arm_joint_vel = self.robot.data.joint_vel[:, self.arm_joint_ids]
+            arm_joint_pos = self.robot.data.joint_pos.torch[:, self.arm_joint_ids]
+            arm_joint_vel = self.robot.data.joint_vel.torch[:, self.arm_joint_ids]
         else:
             arm_joint_pos = None
             arm_joint_vel = None
@@ -179,7 +182,7 @@ class LemonHarvesting(BaseEnv):
         super()._reset_idx(env_ids)
 
         if env_ids is None or len(env_ids) == self.num_envs:
-            env_ids = self.robot._ALL_INDICES
+            env_ids = torch.arange(self.num_envs, device=self.device)
         elif not isinstance(env_ids, torch.Tensor):
             env_ids = torch.as_tensor(env_ids, device=self.device, dtype=torch.long)
 
@@ -223,7 +226,7 @@ class LemonHarvesting(BaseEnv):
 
         # Static task assets return to their default root state every reset.
         for asset in (self.container, self.table_object):
-            default_root_state = asset.data.default_root_state[env_ids].clone()
+            default_root_state = asset.data.default_root_state.torch[env_ids].clone()
             default_root_state[:, :3] += env_origins
             asset.write_root_pose_to_sim(default_root_state[:, :7], env_ids)
             asset.write_root_velocity_to_sim(default_root_state[:, 7:], env_ids)

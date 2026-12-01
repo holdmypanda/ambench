@@ -189,11 +189,13 @@ def make_scene_camera_cfg(
 
     import isaaclab.sim as sim_utils
     from isaaclab.sensors.camera.camera_cfg import CameraCfg
+    from isaaclab_physx.renderers import IsaacRtxRendererCfg
 
     from ambench.utils.camera_utils import compute_camera_quat_from_lookat
 
     return CameraCfg(
-        prim_path="/World/envs/env_.*/scene_camera",
+        renderer_cfg=IsaacRtxRendererCfg(),
+        prim_path="/World/envs/env_[^/]+/scene_camera",
         update_period=0.0,
         height=720,
         width=1280,

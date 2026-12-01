@@ -5,26 +5,12 @@
 from __future__ import annotations
 
 import math
-import sys
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 
-import pytest
 import torch
 
 
-def test_empty_joint_vectors_are_valid_for_fixed_base_tracking(monkeypatch: pytest.MonkeyPatch) -> None:
-    math_utils = ModuleType("isaaclab.utils.math")
-    math_utils.normalize = lambda value: torch.nn.functional.normalize(value, dim=-1)
-    math_utils.quat_error_magnitude = lambda first, second: torch.zeros(first.shape[0], dtype=first.dtype)
-    math_utils.euler_xyz_from_quat = lambda quat: tuple(torch.zeros(quat.shape[0], dtype=quat.dtype) for _ in range(3))
-    isaaclab = ModuleType("isaaclab")
-    isaaclab_utils = ModuleType("isaaclab.utils")
-    isaaclab_utils.math = math_utils
-    isaaclab.utils = isaaclab_utils
-    monkeypatch.setitem(sys.modules, "isaaclab", isaaclab)
-    monkeypatch.setitem(sys.modules, "isaaclab.utils", isaaclab_utils)
-    monkeypatch.setitem(sys.modules, "isaaclab.utils.math", math_utils)
-
+def test_empty_joint_vectors_are_valid_for_fixed_base_tracking() -> None:
     from ambench.evaluation.tracking.collect import TrackingCollector
 
     robot = SimpleNamespace(max_arm_reach=1.0, multirotor=None)

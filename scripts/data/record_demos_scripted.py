@@ -32,6 +32,8 @@ from pathlib import Path
 from _record_cli import add_dataset_export_args, resolve_dataset_output_dir
 from isaaclab.app import AppLauncher
 
+from ambench.utils.launcher import add_benchmark_launcher_args
+
 # Add argparse arguments before extending them with AppLauncher options.
 parser = argparse.ArgumentParser(description="Record demonstrations for Isaac Lab environments.")
 parser.add_argument("--num_envs", type=int, default=None, help="Number of environments to simulate.")
@@ -81,7 +83,7 @@ parser.add_argument(
 add_dataset_export_args(parser)
 
 # Append AppLauncher CLI args before parsing.
-AppLauncher.add_app_launcher_args(parser)
+add_benchmark_launcher_args(parser)
 
 # Parse CLI arguments and enable cameras for dataset recording.
 args_cli = parser.parse_args()
@@ -105,6 +107,7 @@ import isaaclab.sim as sim_utils
 import isaaclab_tasks  # noqa: F401
 import torch
 from isaaclab.sensors import CameraCfg
+from isaaclab_physx.renderers import IsaacRtxRendererCfg
 from isaaclab_tasks.utils.parse_cfg import parse_env_cfg
 
 from ambench.controllers.control_pipeline import ActionMode
@@ -124,7 +127,8 @@ SCENE_CAMERA_LOOKAT = (2.0, 0.0, 1.0)
 def make_scene_camera_cfg() -> CameraCfg:
     """Create the optional external scene camera used for side-view recording."""
     return CameraCfg(
-        prim_path="/World/envs/env_.*/scene_camera",
+        renderer_cfg=IsaacRtxRendererCfg(),
+        prim_path="/World/envs/env_[^/]+/scene_camera",
         update_period=0.0,
         height=720,
         width=1280,

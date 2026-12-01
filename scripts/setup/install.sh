@@ -6,8 +6,9 @@ AMBENCH_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 git -C "$AMBENCH_ROOT" submodule update --init --recursive ext/pyroki ext/acados
 
-uv pip install -e "$AMBENCH_ROOT/ext/pyroki"
-uv pip install "numpy==1.26.0" "jax==0.4.28" "jaxlib==0.4.28"
+# Pin the jaxls API used by the vendored Pyroki IK costs.
+uv pip install --overrides <(echo 'jaxls @ git+https://github.com/brentyi/jaxls.git@b4c81518e237070f8627ad97274a1eb0dd4f9301') \
+  -e "$AMBENCH_ROOT/ext/pyroki" "numpy>=2" "jax[cpu]>=0.6,<0.7"
 
 cmake -S "$AMBENCH_ROOT/ext/acados" \
   -B "$AMBENCH_ROOT/ext/acados/build" \

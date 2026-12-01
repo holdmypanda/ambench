@@ -10,6 +10,7 @@ import torch
 from isaaclab.assets import Articulation, RigidObject
 
 from ambench.tasks.base.base_env import BaseEnv
+from ambench.utils import policy_rotation
 
 from .rotate_valve_env_cfg import RotateValveEnvDefaultCfg
 
@@ -32,7 +33,7 @@ class RotateValve(BaseEnv):
 
     def _get_success(self) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
         """Return valve-rotation success and subtask criteria."""
-        valve_joint_angle = self.valve_object.data.joint_pos[:, self.valve_joint_idx]
+        valve_joint_angle = self.valve_object.data.joint_pos.torch[:, self.valve_joint_idx]
         valve_rotated = valve_joint_angle >= self.cfg.valve_target_angle
         return valve_rotated, {
             "valve_engaged": valve_joint_angle >= self.cfg.valve_engagement_ratio * self.cfg.valve_target_angle,
@@ -41,10 +42,12 @@ class RotateValve(BaseEnv):
 
     def _get_observations(self) -> dict:
         """Compute per-environment policy observations."""
-        ee_state = self.robot.data.body_link_state_w[:, self.ee_link_idx, :]
-        base_state = self.robot.data.body_link_state_w[:, self.base_link_idx, :]
-        gripper_state = self.robot.data.joint_pos[:, self.gripper_joint_ids]
-        goal_pos = self.valve_object.data.body_pos_w[:, self.valve_handle_idx]
+        ee_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, self.ee_link_idx, :])
+        base_state = policy_rotation.policy_body_state(
+            self.robot.data.body_link_state_w.torch[:, self.base_link_idx, :]
+        )
+        gripper_state = self.robot.data.joint_pos.torch[:, self.gripper_joint_ids]
+        goal_pos = self.valve_object.data.body_pos_w.torch[:, self.valve_handle_idx]
 
         ee_pos = ee_state[:, 0:3]
         ee_quat = ee_state[:, 3:7]
@@ -56,8 +59,8 @@ class RotateValve(BaseEnv):
         base_ang_vel = base_state[:, 10:13]
         gripper_widths = torch.sum(gripper_state, dim=1)
         if self.robot_io.has_arm:
-            arm_joint_pos = self.robot.data.joint_pos[:, self.arm_joint_ids]
-            arm_joint_vel = self.robot.data.joint_vel[:, self.arm_joint_ids]
+            arm_joint_pos = self.robot.data.joint_pos.torch[:, self.arm_joint_ids]
+            arm_joint_vel = self.robot.data.joint_vel.torch[:, self.arm_joint_ids]
         else:
             arm_joint_pos = None
             arm_joint_vel = None
@@ -99,12 +102,12 @@ class RotateValve(BaseEnv):
         super()._reset_idx(env_ids)
 
         if env_ids is None or len(env_ids) == self.num_envs:
-            env_ids = self.robot._ALL_INDICES
+            env_ids = torch.arange(self.num_envs, device=self.device)
         elif not isinstance(env_ids, torch.Tensor):
             env_ids = torch.as_tensor(env_ids, device=self.device, dtype=torch.long)
 
         valve_joint_pos, valve_joint_vel = (
-            self.valve_object.data.default_joint_pos[env_ids].clone(),
-            self.valve_object.data.default_joint_vel[env_ids].clone(),
+            self.valve_object.data.default_joint_pos.torch[env_ids].clone(),
+            self.valve_object.data.default_joint_vel.torch[env_ids].clone(),
         )
         self.valve_object.write_joint_state_to_sim(valve_joint_pos, valve_joint_vel, None, env_ids)

@@ -21,7 +21,7 @@ from isaaclab.assets import Articulation
 
 from ambench.controllers.controller_cfg import BaseController
 from ambench.controllers.utils.control_utils import get_aggregate_physical_parameters
-
+from ambench.utils import policy_rotation
 
 @dataclass
 class L1AdaptiveGains:
@@ -594,8 +594,8 @@ class L1AdaptiveController(BaseController):
             e_R: Rotation error vector (vee map of R_d^T*R - R^T*R_d)
             ang_vel_err: Angular velocity error
         """
-        R = math_utils.matrix_from_quat(quat)
-        R_d = math_utils.matrix_from_quat(quat_d)
+        R = policy_rotation.matrix_from_quat(quat)
+        R_d = policy_rotation.matrix_from_quat(quat_d)
 
         R_d_T_R = torch.bmm(R_d.transpose(1, 2), R)
         R_T_R_d = torch.bmm(R.transpose(1, 2), R_d)
@@ -642,7 +642,7 @@ class L1AdaptiveController(BaseController):
         # F_pd = mass * (acc_d + KP_p * e_p + KP_d * e_v + gravity)
         pos_error = pos_d - pos
         lin_vel_error = lin_vel_d - lin_vel
-        R = math_utils.matrix_from_quat(quat)
+        R = policy_rotation.matrix_from_quat(quat)
 
         # Compute force in world frame (like PID controller)
         pd_term = (
@@ -674,7 +674,7 @@ class L1AdaptiveController(BaseController):
         torque_pd += coriolis
 
         # Add feedforward term: -MoI * hat(w) * R_d^T * R * w_d
-        R_d = math_utils.matrix_from_quat(quat_d)
+        R_d = policy_rotation.matrix_from_quat(quat_d)
         R_d_T_R = torch.bmm(R_d.transpose(1, 2), R)
         R_d_T_R_w_d = torch.bmm(R_d_T_R, ang_vel_d.unsqueeze(-1)).squeeze(-1)
         hat_w_R_d_T_R_w_d = torch.bmm(hat_w, R_d_T_R_w_d.unsqueeze(-1)).squeeze(-1)
@@ -779,8 +779,8 @@ class L1AdaptiveController(BaseController):
             lin_vel_d[not_first] = (target_pos[not_first] - pos_d_prev[not_first]) / self.dt
 
             # Angular velocity from quaternion logarithm
-            quat_prev_inv = math_utils.quat_conjugate(quat_prev[not_first])
-            quat_rel = math_utils.quat_mul(target_quat[not_first], quat_prev_inv)
+            quat_prev_inv = policy_rotation.quat_conjugate(quat_prev[not_first])
+            quat_rel = policy_rotation.quat_mul(target_quat[not_first], quat_prev_inv)
             quat_rel_w = quat_rel[:, 0:1]
             quat_rel_xyz = quat_rel[:, 1:4]
             quat_rel_xyz_norm = torch.norm(quat_rel_xyz, dim=1, keepdim=True)

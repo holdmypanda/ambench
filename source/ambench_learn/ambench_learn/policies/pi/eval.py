@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 
 from isaaclab.app import AppLauncher
 
+from ambench.utils.launcher import add_benchmark_launcher_args, run_and_close
 from ambench_learn.eval.common import (
     EvalBatch,
     add_common_eval_args,
@@ -61,7 +62,7 @@ parser.add_argument(
 )
 
 # append AppLauncher cli args
-AppLauncher.add_app_launcher_args(parser)
+add_benchmark_launcher_args(parser)
 # parse the arguments
 args_cli = parser.parse_args()
 try:
@@ -340,7 +341,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    finally:
-        simulation_app.close()
+    run_and_close(main, simulation_app)

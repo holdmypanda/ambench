@@ -10,6 +10,7 @@ import torch
 from isaaclab.assets import RigidObject
 
 from ambench.tasks.base.base_env import BaseEnv
+from ambench.utils import policy_rotation
 
 from .frame_assembly_env_cfg import FrameAssemblyEnvDefaultCfg
 
@@ -42,7 +43,7 @@ class FrameAssembly(BaseEnv):
 
     def _get_success(self) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
         """Return frame-placement success and subtask criteria."""
-        frame_pos = self.frame_object.data.root_pos_w
+        frame_pos = self.frame_object.data.root_pos_w.torch
         peg_center = self._compute_peg_center()
 
         distance_x = torch.abs(frame_pos[:, 0] - peg_center[:, 0])
@@ -58,15 +59,17 @@ class FrameAssembly(BaseEnv):
 
     def _compute_peg_center(self) -> torch.Tensor:
         """Compute peg-center position for each environment."""
-        peg_positions = torch.stack([peg.data.root_pos_w for peg in self.pegs], dim=0)
+        peg_positions = torch.stack([peg.data.root_pos_w.torch for peg in self.pegs], dim=0)
         return peg_positions.mean(dim=0)
 
     def _get_observations(self) -> dict:
         """Compute observations for the policy."""
         # End-effector and base state
-        ee_state = self.robot.data.body_link_state_w[:, self.ee_link_idx, :]
-        base_state = self.robot.data.body_link_state_w[:, self.base_link_idx, :]
-        gripper_state = self.robot.data.joint_pos[:, self.gripper_joint_ids]
+        ee_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, self.ee_link_idx, :])
+        base_state = policy_rotation.policy_body_state(
+            self.robot.data.body_link_state_w.torch[:, self.base_link_idx, :]
+        )
+        gripper_state = self.robot.data.joint_pos.torch[:, self.gripper_joint_ids]
 
         ee_pos = ee_state[:, 0:3]
         ee_quat = ee_state[:, 3:7]
@@ -79,12 +82,12 @@ class FrameAssembly(BaseEnv):
         gripper_widths = torch.sum(gripper_state, dim=1)
 
         # Frame and peg state
-        frame_pos = self.frame_object.data.root_pos_w
+        frame_pos = self.frame_object.data.root_pos_w.torch
         peg_center_pos = self._compute_peg_center()
 
         if self.robot_io.has_arm:
-            arm_joint_pos = self.robot.data.joint_pos[:, self.arm_joint_ids]
-            arm_joint_vel = self.robot.data.joint_vel[:, self.arm_joint_ids]
+            arm_joint_pos = self.robot.data.joint_pos.torch[:, self.arm_joint_ids]
+            arm_joint_vel = self.robot.data.joint_vel.torch[:, self.arm_joint_ids]
         else:
             arm_joint_pos = None
             arm_joint_vel = None
@@ -131,12 +134,12 @@ class FrameAssembly(BaseEnv):
         super()._reset_idx(env_ids)
 
         if env_ids is None or len(env_ids) == self.num_envs:
-            env_ids = self.robot._ALL_INDICES
+            env_ids = torch.arange(self.num_envs, device=self.device)
         elif not isinstance(env_ids, torch.Tensor):
             env_ids = torch.tensor(env_ids, device=self.device, dtype=torch.long)
 
         # Preserve event-randomized pose and only clear velocity.
-        frame_state = self.frame_object.data.root_state_w[env_ids].clone()
+        frame_state = self.frame_object.data.root_state_w.torch[env_ids].clone()
         self._frame_reset_z[env_ids] = frame_state[:, 2]
         frame_state[:, 7:] = 0.0
         self.frame_object.write_root_state_to_sim(frame_state, env_ids=env_ids)

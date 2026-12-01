@@ -80,10 +80,10 @@ class RandomizeRoomSurroundings(ManagerTermBase):
             concrete_env_path = f"{env.scene.env_ns}/env_{env_id}"
             if "{ENV_REGEX_NS}" in room_prim_path:
                 room_prim_path = room_prim_path.replace("{ENV_REGEX_NS}", concrete_env_path)
-            elif f"{env.scene.env_ns}/env_.*/" in room_prim_path:
-                room_prim_path = room_prim_path.replace(f"{env.scene.env_ns}/env_.*/", f"{concrete_env_path}/", 1)
+            elif f"{env.scene.env_ns}/env_[^/]+/" in room_prim_path:
+                room_prim_path = room_prim_path.replace(f"{env.scene.env_ns}/env_[^/]+/", f"{concrete_env_path}/", 1)
             else:
-                room_prim_path = room_prim_path.replace("env_.*", f"env_{env_id}", 1)
+                room_prim_path = room_prim_path.replace("env_[^/]+", f"env_{env_id}", 1)
 
             if self.floor_material_paths:
                 target_path = f"{room_prim_path}/{ROOM_FLOOR_SURFACE_NAME}/{ROOM_SURFACE_GEOMETRY_REL_PATH}"

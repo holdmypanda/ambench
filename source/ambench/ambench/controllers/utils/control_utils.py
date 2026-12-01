@@ -11,6 +11,7 @@ including physical-parameter computation and motor-frame transforms.
 import torch
 from isaaclab.assets import Articulation
 
+from ambench.utils import policy_rotation
 
 def get_aggregate_physical_parameters(robot: Articulation, scene):
     """Compute aggregate mass and inertia matrix of all links relative to the base link coordinate frame.
@@ -30,7 +31,7 @@ def get_aggregate_physical_parameters(robot: Articulation, scene):
 
     device = robot.device
     # Get num_envs from data shape (first dimension of robot data tensors)
-    body_masses = robot.data.default_mass
+    body_masses = robot.data.default_mass.torch
     num_envs = body_masses.shape[0]
     num_bodies = robot.num_bodies
 
@@ -39,14 +40,14 @@ def get_aggregate_physical_parameters(robot: Articulation, scene):
     total_mass = torch.sum(body_masses, dim=1)  # [num_envs]
 
     # 2. Get inertia tensors for all links and convert to principal moments format
-    body_inertias_raw = robot.root_physx_view.get_inertias().to(device)
+    body_inertias_raw = robot.data.body_inertia.torch
 
     # Convert to [num_envs, num_bodies, 3] format (principal moments)
     body_inertias_3x3 = body_inertias_raw.view(num_envs, num_bodies, 3, 3)
     body_inertias = torch.diagonal(body_inertias_3x3, dim1=2, dim2=3)  # [num_envs, num_bodies, 3]
 
     # 3. Local pose of each link relative to base link
-    body_pos_w = robot.data.body_pos_w.to(device)  # [num_envs, num_bodies, 3]
+    body_pos_w = robot.data.body_pos_w.torch.to(device)  # [num_envs, num_bodies, 3]
 
     # Base link is typically at index 0, but we'll use the first body
     base_link_pos_w = body_pos_w[:, 0, :]  # [num_envs, 3]
@@ -109,7 +110,6 @@ def compute_motor_positions_from_base(
         motor_positions_w: Motor positions in world frame [num_envs, num_motors, 3]
         motor_axis_directions_w: Motor axis directions (normalized) in world frame [num_envs, num_motors, 3]
     """
-    import isaaclab.utils.math as math_utils
 
     num_envs = robot.num_envs
 
@@ -123,11 +123,11 @@ def compute_motor_positions_from_base(
 
     # Rotate motor positions from body frame to world frame
     # motor_pos_w = base_pos_w + R_wb * motor_pos_b
-    motor_positions_w = math_utils.quat_apply(base_quaternions_w, motor_positions_b)  # [num_envs, num_motors, 3]
+    motor_positions_w = policy_rotation.quat_apply(base_quaternions_w, motor_positions_b)  # [num_envs, num_motors, 3]
     motor_positions_w = motor_positions_w + base_positions_w.unsqueeze(1)  # Add base position
 
     # Rotate motor axis directions from body frame to world frame
-    motor_axis_directions_w = math_utils.quat_apply(
+    motor_axis_directions_w = policy_rotation.quat_apply(
         base_quaternions_w, motor_axis_directions_b
     )  # [num_envs, num_motors, 3]
     # Normalize

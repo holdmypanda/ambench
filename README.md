@@ -7,8 +7,8 @@
 **A modular simulation suite and benchmark for aerial manipulation policy learning.**
 
 [![arXiv](https://img.shields.io/badge/arXiv-2609.00641-b31b1b.svg)](https://arxiv.org/abs/2609.00641)
-[![Isaac Sim](https://img.shields.io/badge/IsaacSim-5.1.0-silver.svg)](https://docs.isaacsim.omniverse.nvidia.com/latest/index.html)
-[![Python](https://img.shields.io/badge/python-3.11-blue.svg)](https://docs.python.org/3/whatsnew/3.11.html)
+[![Isaac Sim](https://img.shields.io/badge/IsaacSim-6.2.0-silver.svg)](https://docs.isaacsim.omniverse.nvidia.com/latest/index.html)
+[![Python](https://img.shields.io/badge/python-3.12-blue.svg)](https://docs.python.org/3/whatsnew/3.12.html)
 [![Platform](https://img.shields.io/badge/platform-linux--64-orange.svg)](https://releases.ubuntu.com/22.04/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-yellow.svg)](https://opensource.org/license/apache-2-0)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen.svg)](https://pre-commit.com/)
@@ -39,15 +39,15 @@ embodiment, control, disturbances, and policy choice interact in that regime.
 
 ## Installation
 
-A native Linux host (Ubuntu 22.04 or 24.04), a discrete NVIDIA GPU, and Isaac Sim 5.1 with
-Python 3.11 are required. WSL and Docker are not maintained paths.
+A native Linux host (Ubuntu 22.04 or 24.04), a discrete NVIDIA GPU, and Isaac Sim 6.2 with
+Isaac Lab 3.0 and Python 3.12 are required. WSL and Docker are not maintained paths.
 
-Once Isaac Sim and Isaac Lab are installed:
+Activate the Python environment containing the Isaac Lab 3.0 checkout and its Isaac Sim backend:
 
 ```bash
 git clone https://github.com/ambench/ambench.git
 cd ambench
-source ../IsaacLab/env_isaaclab/bin/activate
+source ../IsaacLab/.venv/bin/activate
 ./scripts/setup/install.sh
 export JAX_PLATFORMS=cpu
 export ACADOS_SOURCE_DIR="$(pwd)/ext/acados"
@@ -73,6 +73,8 @@ python scripts/environments/zero_agent.py \
   --task PressButton-Am-EE-Abs-PID-Direct-v0 \
   --num_envs 1 --headless --device cuda:0
 ```
+
+Use `--visualizer kit` to open the viewport. For a vGPU that needs the RTX driver-version check disabled, append `--kit_args=--/rtx/verifyDriverVersion/enabled=false` to the launch command. This setting applies to that Kit process. CUDA libraries must still run on the installed driver.
 
 Record demonstrations from the scripted expert:
 

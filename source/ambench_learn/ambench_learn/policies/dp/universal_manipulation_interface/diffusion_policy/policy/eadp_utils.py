@@ -1,8 +1,8 @@
-import isaaclab.utils.math as math_utils
-import torch
 import numpy as np
+import torch
 from scipy.spatial.transform import Rotation as R
 
+from ambench.utils import policy_rotation
 
 def compute_trajectory_cost_with_gradient(env, trajectory, mpc_planner, u_prev):
     """
@@ -24,8 +24,8 @@ def compute_trajectory_cost_with_gradient(env, trajectory, mpc_planner, u_prev):
     # TODO: Generalize for EEF only robot
     base_link_idx = robot.find_bodies("base_link")[0][0]
     arm_joint_ids, _ = robot.find_joints("arm_link[1-4]_.*_joint")
-    base_state = robot.data.body_link_state_w[:, base_link_idx, :]
-    arm_state = robot.data.joint_pos[:, arm_joint_ids]
+    base_state = policy_rotation.policy_body_state(robot.data.body_link_state_w.torch[:, base_link_idx, :])
+    arm_state = robot.data.joint_pos.torch[:, arm_joint_ids]
 
     pos = base_state[:, 0:3]
     quat = base_state[:, 3:7]
@@ -34,7 +34,7 @@ def compute_trajectory_cost_with_gradient(env, trajectory, mpc_planner, u_prev):
     base_euler = R.from_quat(current_base_ori.T).as_euler('zyx', degrees=False)[::-1]
     lin_vel = base_state[:, 7:10]
     ang_vel_w = base_state[:, 10:13]
-    ang_vel_b = math_utils.quat_apply_inverse(quat, ang_vel_w)
+    ang_vel_b = policy_rotation.quat_apply_inverse(quat, ang_vel_w)
 
     ee_pos_ref = trajectory[:, 0:3] 
     ee_quat_ref = trajectory[:, 3:7]
@@ -47,7 +47,7 @@ def compute_trajectory_cost_with_gradient(env, trajectory, mpc_planner, u_prev):
     base_euler = base_euler.squeeze()
     # DEBUG: check states shapes
     print(f'pos shape: {pos.shape}, lin_vel shape: {lin_vel.shape}, arm_state shape: {arm_state.shape}, ang_vel_b shape: {ang_vel_b.shape}, base_euler shape: {base_euler.shape}')
-    
+
     # Run MPC planner with tracking cost extraction
     total_cost, tracking_cost, tracking_gradient, mpc_x_opt, mpc_u_opt = mpc_planner.optimize_with_tracking_gradient(
         pos, lin_vel, arm_state, base_euler, ang_vel_b, 

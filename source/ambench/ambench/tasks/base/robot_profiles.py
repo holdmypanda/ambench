@@ -11,6 +11,7 @@ from dataclasses import MISSING
 import isaaclab.sim as sim_utils
 from isaaclab.sensors import CameraCfg
 from isaaclab.utils import configclass
+from isaaclab_physx.renderers import IsaacRtxRendererCfg
 
 from ambench.controllers.control_pipeline import (
     ActionMode,
@@ -49,7 +50,7 @@ def _camera(
         height=384,
         width=384,
         data_types=["rgb"],
-        depth_clipping_behavior="zero",
+        renderer_cfg=IsaacRtxRendererCfg(depth_clipping_behavior="zero"),
         spawn=sim_utils.PinholeCameraCfg(
             focal_length=19.6,
             focus_distance=400.0,
@@ -61,29 +62,29 @@ def _camera(
 
 
 DEFAULT_EE_CAMERA = _camera(
-    "/World/envs/env_.*/Robot/ee_link/ee_camera",
+    "/World/envs/env_[^/]+/Robot/ee_link/ee_camera",
     position=(0.08, 0.0, 0.04),
-    rotation=(0.5, -0.5, 0.5, -0.5),
+    rotation=(-0.5, 0.5, -0.5, 0.5),
 )
 DEFAULT_BASE_CAMERA = _camera(
-    "/World/envs/env_.*/Robot/base_link/base_camera",
+    "/World/envs/env_[^/]+/Robot/base_link/base_camera",
     position=(0.1, 0.0, 0.06),
-    rotation=(0.5, -0.5, 0.5, -0.5),
+    rotation=(-0.5, 0.5, -0.5, 0.5),
 )
 OMNI_EE_CAMERA = _camera(
-    "/World/envs/env_.*/Robot/end_effector/ee_camera",
+    "/World/envs/env_[^/]+/Robot/end_effector/ee_camera",
     position=(-0.04, 0.0, -0.03),
-    rotation=(0.707, 0.0, 0.0, -0.707),
+    rotation=(0.0, 0.0, -0.707, 0.707),
 )
 QUAD_EE_CAMERA = _camera(
-    "/World/envs/env_.*/Robot/ee_link/ee_camera",
+    "/World/envs/env_[^/]+/Robot/ee_link/ee_camera",
     position=(0.011, -0.08, 0.0),
-    rotation=(0.0, 0.0, 1.0, 0.0),
+    rotation=(0.0, 1.0, 0.0, 0.0),
 )
 QUAD_BASE_CAMERA = _camera(
-    "/World/envs/env_.*/Robot/base_link/base_camera",
+    "/World/envs/env_[^/]+/Robot/base_link/base_camera",
     position=(0.15, 0.0, 0.05),
-    rotation=(0.5, -0.5, 0.5, -0.5),
+    rotation=(-0.5, 0.5, -0.5, 0.5),
 )
 
 

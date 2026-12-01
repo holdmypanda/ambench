@@ -40,7 +40,7 @@ def randomize_wall_and_pegs(
     n_envs = len(env_ids)
 
     # Match mdp.reset_root_state_uniform: use default root state as reset baseline.
-    root_states = wall.data.default_root_state[env_ids].clone()
+    root_states = wall.data.default_root_state.torch[env_ids].clone()
 
     # Sample pose deltas in xyz + rpy order.
     range_list = [wall_pose_range.get(key, (0.0, 0.0)) for key in ["x", "y", "z", "roll", "pitch", "yaw"]]
@@ -54,17 +54,11 @@ def randomize_wall_and_pegs(
     wall_new_pos = root_states[:, 0:3] + env_origins + rand_samples[:, 0:3]
     wall_new_quat = math_utils.quat_mul(root_states[:, 3:7], rot_offset_quat)
 
-    # Update wall buffers before writing to simulation.
-    wall.data.root_pos_w[env_ids] = wall_new_pos
-    wall.data.root_quat_w[env_ids] = wall_new_quat
-
     # Keep wall static at reset by zeroing linear and angular velocity.
-    wall.data.root_lin_vel_w[env_ids] = 0.0
-    wall.data.root_ang_vel_w[env_ids] = 0.0
 
     # Apply wall pose and zero velocity to sim.
-    wall.write_root_pose_to_sim(wall.data.root_pose_w[env_ids], env_ids=env_ids)
-    wall.write_root_velocity_to_sim(wall.data.root_vel_w[env_ids], env_ids=env_ids)
+    wall.write_root_pose_to_sim(torch.cat((wall_new_pos, wall_new_quat), dim=-1), env_ids=env_ids)
+    wall.write_root_velocity_to_sim(wall_new_pos.new_zeros((len(env_ids), 6)), env_ids=env_ids)
 
     # Keep peg offsets fixed in wall-local coordinates.
     peg_positions_local = env.cfg.peg_local_offsets
@@ -76,11 +70,7 @@ def randomize_wall_and_pegs(
         peg_world = wall_new_pos + math_utils.quat_apply(wall_new_quat, peg_local)
 
         # Pegs inherit wall orientation and remain kinematic.
-        peg.data.root_pos_w[env_ids] = peg_world
-        peg.data.root_quat_w[env_ids] = wall_new_quat
-        peg.data.root_lin_vel_w[env_ids] = 0.0
-        peg.data.root_ang_vel_w[env_ids] = 0.0
 
         # Write peg state after wall update to preserve wall-relative placement.
-        peg.write_root_pose_to_sim(peg.data.root_pose_w[env_ids], env_ids=env_ids)
-        peg.write_root_velocity_to_sim(peg.data.root_vel_w[env_ids], env_ids=env_ids)
+        peg.write_root_pose_to_sim(torch.cat((peg_world, wall_new_quat), dim=-1), env_ids=env_ids)
+        peg.write_root_velocity_to_sim(peg_world.new_zeros((len(env_ids), 6)), env_ids=env_ids)

@@ -4,6 +4,8 @@
 
 import torch
 
+from ambench.utils import policy_rotation
+
 from ..utils import compute_wall_aligned_quat, compute_wall_axes
 from .base import BasePolicy, Waypoint
 
@@ -33,7 +35,7 @@ class PegInHolePolicy(BasePolicy):
 
         # Get wall orientation and compute axes - MUST BE DONE FIRST
         wall = env.scene["wall"]
-        wall_quat = wall.data.root_quat_w[env_id]
+        wall_quat = policy_rotation.to_wxyz(wall.data.root_quat_w.torch[env_id])
         wall_normal, _, wall_up = compute_wall_axes(wall_quat)
         wall_aligned_quat = compute_wall_aligned_quat(wall_normal)
 
@@ -55,7 +57,7 @@ class PegInHolePolicy(BasePolicy):
         wp2_pose = approach_pose
 
         # Account for the robot-specific grasp offset instead of assuming one EE geometry.
-        peg_pos = env.peg_object.data.root_pos_w[env_id] - env.scene.env_origins[env_id]
+        peg_pos = env.peg_object.data.root_pos_w.torch[env_id] - env.scene.env_origins[env_id]
         peg_center_offset = torch.dot(peg_pos - init_ee_pose, wall_normal).clamp_min(0.0)
         peg_tip_offset = peg_center_offset + env.cfg.peg_length * 0.5
         goal_pose = goal_pos_offset - wall_normal * peg_tip_offset

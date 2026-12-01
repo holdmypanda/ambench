@@ -9,7 +9,6 @@ from __future__ import annotations
 from dataclasses import MISSING
 
 import gymnasium as gym
-import isaaclab.sim as sim_utils
 import numpy as np
 from isaaclab.envs import DirectRLEnvCfg
 from isaaclab.scene import InteractiveSceneCfg
@@ -21,6 +20,8 @@ from isaaclab.utils.noise import (
     NoiseModelCfg,
     NoiseModelWithAdditiveBiasCfg,
 )
+from isaaclab_physx.physics import PhysxCfg
+from isaaclab_physx.sim.spawners.materials import PhysxRigidBodyMaterialCfg
 
 from ambench.tasks.base.robot_profiles import RobotProfileCfg
 
@@ -48,9 +49,10 @@ class BaseEnvCfg(DirectRLEnvCfg):
     observation_space: gym.spaces.Dict = _base_observation_space()
 
     sim: SimulationCfg = SimulationCfg(
+        physics=PhysxCfg(),
         dt=1 / 120,
         render_interval=decimation,
-        physics_material=sim_utils.RigidBodyMaterialCfg(
+        physics_material=PhysxRigidBodyMaterialCfg(
             friction_combine_mode="multiply",
             restitution_combine_mode="multiply",
             static_friction=1.0,

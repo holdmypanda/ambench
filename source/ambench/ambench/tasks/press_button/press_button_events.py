@@ -13,7 +13,7 @@ import isaaclab.utils.math as math_utils
 import torch
 from isaaclab.assets import Articulation, RigidObject
 from isaaclab.managers import SceneEntityCfg
-from omni.usd import get_context
+from isaaclab.sim.utils import get_current_stage
 from pxr import Gf, Sdf, UsdGeom, Vt
 
 if TYPE_CHECKING:
@@ -39,8 +39,8 @@ def randomize_button_position_on_wall(
     button: Articulation = env.scene[button_cfg.name]
 
     # Get wall pose after wall randomization
-    wall_pos = wall.data.root_pos_w[env_ids]
-    wall_quat = wall.data.root_quat_w[env_ids]
+    wall_pos = wall.data.root_pos_w.torch[env_ids]
+    wall_quat = wall.data.root_quat_w.torch[env_ids]
 
     # Sample random offsets in the wall-local YZ plane
     n_envs = len(env_ids)
@@ -54,17 +54,9 @@ def randomize_button_position_on_wall(
     # Transform button center to world frame
     button_center_world = wall_pos + math_utils.quat_apply(wall_quat, button_center_local)
 
-    # Update button pose to follow the wall
-    button.data.root_pos_w[env_ids] = button_center_world
-    button.data.root_quat_w[env_ids] = wall_quat
-
-    # Reset velocities after teleporting the button
-    button.data.root_lin_vel_w[env_ids] = 0.0
-    button.data.root_ang_vel_w[env_ids] = 0.0
-
     # Write randomized state to simulation
-    button.write_root_pose_to_sim(button.data.root_pose_w[env_ids], env_ids=env_ids)
-    button.write_root_velocity_to_sim(button.data.root_vel_w[env_ids], env_ids=env_ids)
+    button.write_root_pose_to_sim(torch.cat((button_center_world, wall_quat), dim=-1), env_ids=env_ids)
+    button.write_root_velocity_to_sim(button_center_world.new_zeros((len(env_ids), 6)), env_ids=env_ids)
 
 
 def randomize_button_scale(
@@ -95,7 +87,7 @@ def randomize_button_scale(
         env_ids = env_ids.cpu()
 
     # Acquire stage and resolve cloned prim paths
-    stage = get_context().get_stage()
+    stage = get_current_stage()
     prim_paths = sim_utils.find_matching_prim_paths(asset.cfg.prim_path)
 
     # Sample one scale and apply it to both Y and Z

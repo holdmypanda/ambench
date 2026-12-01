@@ -5,7 +5,7 @@
 from typing import TYPE_CHECKING, cast
 
 import isaaclab.sim as sim_utils
-from omni.usd import get_context
+from isaaclab.sim.utils import get_current_stage
 from pxr import UsdGeom
 
 from .base import BasePolicy, Waypoint
@@ -21,7 +21,7 @@ class WipeWindowPolicy(BasePolicy):
         """Return visible dot indices and positions for one environment."""
         env = cast("WipeWindow", self.env)
         visible_dots = []
-        stage = get_context().get_stage()
+        stage = get_current_stage()
         num_dots = env.cfg.num_dots
 
         for i in range(num_dots):
@@ -50,7 +50,7 @@ class WipeWindowPolicy(BasePolicy):
 
             if is_visible:
                 # Get dot position in world frame
-                dot_pos = dot_object.data.root_pos_w[env_id].clone()
+                dot_pos = dot_object.data.root_pos_w.torch[env_id].clone()
                 env_origin = env.scene.env_origins[env_id]
                 dot_pos = dot_pos - env_origin
                 visible_dots.append((i, dot_pos))

@@ -10,6 +10,7 @@ import isaaclab.utils.math as math_utils
 import torch
 
 from ambench.tasks.base.base_env import BaseEnv
+from ambench.utils import policy_rotation
 
 logger = logging.getLogger(__name__)
 
@@ -99,12 +100,16 @@ class BasePolicy:
             Quaternion with the reset-orientation offset applied when needed, otherwise the original quaternion.
         """
         if self._initial_orientation_offset_quat is not None:
-            return math_utils.quat_mul(quat.unsqueeze(0), self._initial_orientation_offset_quat.unsqueeze(0)).squeeze(0)
+            return policy_rotation.quat_mul(
+                quat.unsqueeze(0), self._initial_orientation_offset_quat.unsqueeze(0)
+            ).squeeze(0)
         return quat
 
     def _refresh_initial_ee_state(self) -> None:
         """Refresh the cached reset pose used by scripted trajectories."""
-        self._ee_state_init_w = self.env.robot.data.body_link_state_w[:, self.env.ee_link_idx, :]
+        self._ee_state_init_w = policy_rotation.policy_body_state(
+            self.env.robot.data.body_link_state_w.torch[:, self.env.ee_link_idx, :]
+        )
         self._ee_pos_init_w = self._ee_state_init_w[:, 0:3]
         self._ee_pos_init_local = self._ee_pos_init_w - self.env.scene.env_origins
         self._ee_quat_init_w = self._ee_state_init_w[:, 3:7]
@@ -161,7 +166,7 @@ class BasePolicy:
         t_smooth = t_frac * t_frac * t_frac * (t_frac * (t_frac * 6.0 - 15.0) + 10.0)
 
         xyz: torch.Tensor = curr_xyz + (next_xyz - curr_xyz) * t_smooth
-        quat: torch.Tensor = math_utils.quat_slerp(curr_quat, next_quat, t_frac)
+        quat: torch.Tensor = policy_rotation.quat_slerp(curr_quat, next_quat, t_frac)
         gripper: float = curr_grip + (next_grip - curr_grip) * t_frac
         return xyz, quat, gripper
 
@@ -204,11 +209,11 @@ class BasePolicy:
 
         # Get target pose for the current trajectory timestep.
         target_pos, target_quat, gripper_cmd = self._get_target_pose(self.step_count)
-        target_quat = math_utils.quat_unique(target_quat)
+        target_quat = policy_rotation.quat_unique(target_quat)
 
         # Some robot/controller stacks define policy quaternions relative to the reset EE orientation.
         target_quat = self._apply_initial_orientation_offset(target_quat)
-        target_quat = math_utils.quat_unique(target_quat)
+        target_quat = policy_rotation.quat_unique(target_quat)
 
         # Inject noise
         if self.inject_noise:
@@ -230,9 +235,9 @@ class BasePolicy:
                 device=self.device,
             ).to(dtype=torch.float32)
             axis = axis / torch.norm(axis, dim=1, keepdim=True)
-            delta_quat = math_utils.quat_from_angle_axis(angle, axis)  # (1, 4)
-            target_quat = math_utils.quat_mul(delta_quat, target_quat.unsqueeze(0)).squeeze(0)
-            target_quat = math_utils.quat_unique(target_quat)
+            delta_quat = policy_rotation.quat_from_angle_axis(angle, axis)  # (1, 4)
+            target_quat = policy_rotation.quat_mul(delta_quat, target_quat.unsqueeze(0)).squeeze(0)
+            target_quat = policy_rotation.quat_unique(target_quat)
 
         action_gripper = torch.tensor([gripper_cmd], dtype=torch.float32, device=self.device)
 

@@ -40,7 +40,7 @@ def create_dot_cfg(dot_idx: int) -> RigidObjectCfg:
     """
 
     return RigidObjectCfg(
-        prim_path=f"/World/envs/env_.*/Dot_{dot_idx}",
+        prim_path=f"/World/envs/env_[^/]+/Dot_{dot_idx}",
         spawn=sim_utils.CylinderCfg(
             radius=0.02,
             height=0.0005,  # 0.5mm thickness (thicker for collision detection)
@@ -109,12 +109,12 @@ class WipeWindowEnvDefaultCfg(BaseEnvCfg):
 
     # Window
     window_position = (2.0, 0.0, 1.0)
-    window_rotation = (1, 0, 0, 0)
+    window_rotation = (0, 0, 0, 1)
     window_width: float = 1.0
     window_height: float = 1.0
     window_thickness: float = 0.01
     window_object_cfg: RigidObjectCfg = RigidObjectCfg(
-        prim_path="/World/envs/env_.*/Window",
+        prim_path="/World/envs/env_[^/]+/Window",
         spawn=sim_utils.UsdFileCfg(
             usd_path=f"{LOCAL_ASSET_DIR}/objects/window.usd",
             scale=(1.0, 1.0, 1.0),
@@ -132,8 +132,8 @@ class WipeWindowEnvDefaultCfg(BaseEnvCfg):
 
     # Contact sensor
     contact_sensor_cfg: ContactSensorCfg = ContactSensorCfg(
-        prim_path="/World/envs/env_.*/Sponge",
-        filter_prim_paths_expr=["/World/envs/env_.*/Window"],
+        prim_path="/World/envs/env_[^/]+/Sponge",
+        filter_prim_paths_expr=["/World/envs/env_[^/]+/Window"],
         track_pose=False,
         track_contact_points=False,
         debug_vis=False,
@@ -146,7 +146,7 @@ class WipeWindowEnvDefaultCfg(BaseEnvCfg):
     # Sponge
     sponge_size = (0.12, 0.04, 0.08)
     sponge_object_cfg: RigidObjectCfg = RigidObjectCfg(
-        prim_path="/World/envs/env_.*/Sponge",
+        prim_path="/World/envs/env_[^/]+/Sponge",
         spawn=sim_utils.CuboidCfg(
             size=sponge_size,
             rigid_props=sim_utils.RigidBodyPropertiesCfg(

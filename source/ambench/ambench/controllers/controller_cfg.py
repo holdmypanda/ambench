@@ -8,7 +8,6 @@ from abc import ABC, abstractmethod
 from dataclasses import MISSING, dataclass, field
 from typing import Any
 
-import isaaclab.utils.math as math_utils
 import torch
 from isaaclab.assets import Articulation
 from isaaclab.scene import InteractiveScene
@@ -16,7 +15,7 @@ from isaaclab.utils import configclass
 
 from ambench.robots.robot_cfg import RobotSpecCfg, RotorLayout
 from ambench.robots.rotor_actuator import RotorActuator, RotorActuatorOutput
-
+from ambench.utils import policy_rotation
 
 @configclass
 class ControllerCfg:
@@ -235,10 +234,10 @@ class BaseController(ABC):
         if self.enable_aerodynamic_effects and self.robot_spec.multirotor.aerodynamics is not None:
             from ambench.disturbance.aerodynamic import compute_drag_force
 
-            body_state = self.robot.data.body_link_state_w[:, base_link_idx, :]
+            body_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, base_link_idx, :])
             lin_vel_w = body_state[:, 7:10]
             quat_w = body_state[:, 3:7]
-            lin_vel_b = math_utils.quat_apply_inverse(quat_w, lin_vel_w)
+            lin_vel_b = policy_rotation.quat_apply_inverse(quat_w, lin_vel_w)
             drag_coefficients = torch.tensor(
                 self.robot_spec.multirotor.aerodynamics.drag_coefficients,
                 device=self.device,
@@ -253,7 +252,7 @@ class BaseController(ABC):
         wind_force_b = torch.zeros((self.num_envs, 3), device=self.device, dtype=torch.float32)
         if self.enable_wind_effect and self.robot_spec.multirotor.aerodynamics is not None:
             # Additional wind effect (constant wind force in world frame)
-            body_state = self.robot.data.body_link_state_w[:, base_link_idx, :]
+            body_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, base_link_idx, :])
             quat_w = body_state[:, 3:7]
             wind_force_w = torch.tensor(
                 self.robot_spec.multirotor.aerodynamics.wind_force_w,
@@ -261,7 +260,7 @@ class BaseController(ABC):
                 dtype=torch.float32,
             )
             wind_force_w_expanded = wind_force_w.unsqueeze(0).expand(self.num_envs, -1)
-            wind_force_b = math_utils.quat_apply_inverse(quat_w, wind_force_w_expanded)
+            wind_force_b = policy_rotation.quat_apply_inverse(quat_w, wind_force_w_expanded)
         wind_torque_b = torch.zeros((self.num_envs, 3), device=self.device, dtype=torch.float32)
         wind_wrench_b = torch.cat([wind_force_b, wind_torque_b], dim=1)
 
@@ -384,10 +383,10 @@ class BaseController(ABC):
         base_link_indices, _ = self.robot.find_bodies(self.robot_spec.base_body_name)
         base_link_idx = base_link_indices[0]
 
-        body_state = self.robot.data.body_link_state_w[:, base_link_idx, :]
+        body_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, base_link_idx, :])
         base_pos_w = body_state[:, 0:3]
         quat_w = body_state[:, 3:7]
-        base_rot_wb = math_utils.matrix_from_quat(quat_w)
+        base_rot_wb = policy_rotation.matrix_from_quat(quat_w)
 
         # Transform motor positions and directions to world frame
         # base_rot_wb: [num_envs, 3, 3]
@@ -482,7 +481,7 @@ class BaseController(ABC):
         """Current simulated motor-arm joint positions (same source as onboard ``joint_msg.position``)."""
         if self.robot is None or not self._motor_arm_joint_ids:
             return None
-        return self.robot.data.joint_pos[:, self._motor_arm_joint_ids]
+        return self.robot.data.joint_pos.torch[:, self._motor_arm_joint_ids]
 
     @abstractmethod
     def reset(self, *args, **kwargs) -> None:

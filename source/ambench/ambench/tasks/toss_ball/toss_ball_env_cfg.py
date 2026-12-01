@@ -55,7 +55,7 @@ class TossBallEnvDefaultCfg(BaseEnvCfg):
     # Container
     container_size = (0.4, 0.3, 0.17)
     container_object_cfg: RigidObjectCfg = RigidObjectCfg(
-        prim_path="/World/envs/env_.*/Container",
+        prim_path="/World/envs/env_[^/]+/Container",
         spawn=sim_utils.UsdFileCfg(
             usd_path=f"{LOCAL_ASSET_DIR}/objects/container.usd",
             scale=(
@@ -81,7 +81,7 @@ class TossBallEnvDefaultCfg(BaseEnvCfg):
     ball_radius = 0.04
     ball_mass = 0.01
     ball_cfg: RigidObjectCfg = RigidObjectCfg(
-        prim_path="/World/envs/env_.*/Ball",
+        prim_path="/World/envs/env_[^/]+/Ball",
         spawn=sim_utils.SphereCfg(
             radius=ball_radius,
             rigid_props=sim_utils.RigidBodyPropertiesCfg(),

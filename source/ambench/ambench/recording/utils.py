@@ -73,15 +73,16 @@ def capture_camera_frames(
             continue
 
         camera = sensors[camera_name]
-        if "rgb" in data_types and "rgb" in camera.data.output:
+        outputs = camera.data.output or {}
+        if "rgb" in data_types and "rgb" in outputs:
             frames[camera_name] = prepare_rgb_image(get_camera_rgb(env_unwrapped, camera_name, env_id))
 
         depth_output = None
         if "depth" in data_types:
-            depth_output = camera.data.output.get("distance_to_image_plane", camera.data.output.get("depth"))
+            depth_output = outputs.get("distance_to_image_plane", outputs.get("depth"))
 
         if depth_output is not None:
             depth_key = f"{camera_name}{DEPTH_SUFFIX}"
-            frames[depth_key] = prepare_depth_image(depth_output[env_id])
+            frames[depth_key] = prepare_depth_image(getattr(depth_output, "torch", depth_output)[env_id])
 
     return frames

@@ -24,9 +24,11 @@ def get_camera_rgb(
         except (AttributeError, KeyError) as error:
             raise KeyError(f"Camera '{camera_name}' was not found in the environment sensors.") from error
 
-    rgb = sensor.data.output.get("rgb")
+    outputs = sensor.data.output or {}
+    rgb = outputs.get("rgb")
     if rgb is None:
         raise KeyError(f"Camera '{camera_name}' has no RGB output.")
+    rgb = getattr(rgb, "torch", rgb)
     if not torch.is_tensor(rgb):
         rgb = torch.as_tensor(rgb)
     if env_indices is not None:
@@ -41,7 +43,7 @@ def compute_camera_quat_from_lookat(
     lookat_target: tuple[float, float, float],
     up_axis: Literal["Y", "Z"] = "Z",
 ) -> tuple[float, float, float, float]:
-    """Compute camera quaternion (w, x, y, z) from position and lookat target for ROS convention.
+    """Compute camera quaternion (x, y, z, w) from position and lookat target for ROS convention.
 
     This function computes the quaternion orientation needed for a camera at `camera_pos`
     to look at `lookat_target`, using the ROS camera convention (+Z forward, -Y up).
@@ -52,7 +54,7 @@ def compute_camera_quat_from_lookat(
         up_axis: World up axis, either "Y" or "Z". Defaults to "Z".
 
     Returns:
-        Quaternion (w, x, y, z) for the camera orientation in ROS convention.
+        Quaternion (x, y, z, w) for the camera orientation in ROS convention.
 
     Example:
         >>> from ambench.utils.camera_utils import compute_camera_quat_from_lookat
@@ -82,6 +84,6 @@ def compute_camera_quat_from_lookat(
     # Convert from OpenGL to ROS convention
     quat_ros = convert_camera_frame_orientation_convention(quat_opengl, origin="opengl", target="ros")
 
-    # Return as tuple (w, x, y, z)
+    # Return as tuple (x, y, z, w)
     q = quat_ros[0]
     return (float(q[0]), float(q[1]), float(q[2]), float(q[3]))

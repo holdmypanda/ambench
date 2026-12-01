@@ -29,6 +29,8 @@ from pathlib import Path
 from _record_cli import add_dataset_export_args, resolve_dataset_output_dir
 from isaaclab.app import AppLauncher
 
+from ambench.utils.launcher import add_benchmark_launcher_args
+
 # Add argparse arguments before extending them with AppLauncher options.
 parser = argparse.ArgumentParser(description="Record teleop demonstrations for Isaac Lab environments.")
 parser.add_argument("--task", type=str, required=True, help="Name of the task.")
@@ -76,7 +78,7 @@ parser.add_argument("--video", action="store_true", default=False, help="Record 
 add_dataset_export_args(parser)
 
 # Append AppLauncher CLI args before parsing.
-AppLauncher.add_app_launcher_args(parser)
+add_benchmark_launcher_args(parser)
 # Parse CLI arguments and enable cameras for dataset recording.
 args_cli = parser.parse_args()
 args_cli.enable_cameras = True

@@ -42,7 +42,7 @@ class NDTEnvDefaultCfg(BaseEnvCfg):
         scale=(1.0, 1.0, 1.0),
     )
     marker_translation = (1.962, 0.0, 7.0)
-    marker_orientation = (0, 0.7071, 0, 0.7071)  # Rotate 90 deg around Y-axis
+    marker_orientation = (0.7071, 0, 0.7071, 0)  # Rotate 90 deg around Y-axis
     marker_usd_cfg = sim_utils.UsdFileCfg(
         usd_path=f"{LOCAL_ASSET_DIR}/objects/marked_region.usda",
         scale=(1.0, 1.0, 1.0),
@@ -50,10 +50,10 @@ class NDTEnvDefaultCfg(BaseEnvCfg):
 
     # Wall configuration
     wall_position = (2.0, -10.0, 1.0)
-    wall_rotation = (1.0, 0.0, 0.0, 0.0)
+    wall_rotation = (0.0, 0.0, 0.0, 1.0)
     wall: WallSceneCfg = WallSceneCfg()
     wall_cfg: RigidObjectCfg = spawn_wall(
-        prim_path="/World/envs/env_.*/Wall",
+        prim_path="/World/envs/env_[^/]+/Wall",
         cfg=wall,
         translation=wall_position,
         orientation=wall_rotation,

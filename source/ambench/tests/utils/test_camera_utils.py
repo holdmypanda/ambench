@@ -20,6 +20,15 @@ def _env(output: dict[str, torch.Tensor]):
     return SimpleNamespace(scene=SimpleNamespace(sensors={"ee_camera": sensor}))
 
 
+def test_camera_rgb_accepts_lab_camera_buffers() -> None:
+    from isaaclab.utils.warp import ProxyArray
+    import warp as wp
+
+    image = torch.arange(16, dtype=torch.uint8).reshape(1, 2, 2, 4)
+    result = get_camera_rgb(_env({"rgb": ProxyArray(wp.from_torch(image))}), "ee_camera", 0)
+    torch.testing.assert_close(result, image[0, ..., :3])
+
+
 def test_camera_rgb_capture_and_conversion() -> None:
     rgb = torch.tensor([[[[0, 127, 255], [255, 0, 127]]]], dtype=torch.uint8)
     env = _env({"rgb": rgb})

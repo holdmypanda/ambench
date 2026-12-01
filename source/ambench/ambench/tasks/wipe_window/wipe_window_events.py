@@ -29,8 +29,8 @@ def set_dots_position_on_window(
     num_dots = env.cfg.num_dots
     window: RigidObject = env.scene[window_cfg.name]
 
-    window_pos = window.data.root_pos_w[env_ids]
-    window_quat = window.data.root_quat_w[env_ids]
+    window_pos = window.data.root_pos_w.torch[env_ids]
+    window_quat = window.data.root_quat_w.torch[env_ids]
 
     # Place dots on the back surface of the glass in window-local coordinates.
     glass_thickness = env.cfg.window_thickness
@@ -68,7 +68,5 @@ def set_dots_position_on_window(
 
         dot: RigidObject = env.scene[dot_name]
 
-        dot.data.root_pos_w[env_ids] = dot_pos_world[:, i, :]
-        dot.data.root_quat_w[env_ids] = window_quat
         # Dots are kinematic, so only their poses may be written.
-        dot.write_root_pose_to_sim(dot.data.root_pose_w[env_ids], env_ids=env_ids)
+        dot.write_root_pose_to_sim(torch.cat((dot_pos_world[:, i, :], window_quat), dim=-1), env_ids=env_ids)

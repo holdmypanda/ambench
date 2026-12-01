@@ -5,6 +5,8 @@
 import isaaclab.utils.math as math_utils
 import torch
 
+from ambench.utils import policy_rotation
+
 from ..utils import compute_wall_axes
 from .base import BasePolicy, Waypoint
 
@@ -42,7 +44,7 @@ class NDTPolicy(BasePolicy):
 
         # Get wall orientation and compute axes
         wall = env.scene["wall"]
-        wall_quat = wall.data.root_quat_w[env_id]
+        wall_quat = policy_rotation.to_wxyz(wall.data.root_quat_w.torch[env_id])
         wall_normal, _, _ = compute_wall_axes(wall_quat)
 
         # Approach position: backed off along wall normal

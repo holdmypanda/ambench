@@ -116,7 +116,7 @@ def ctrl_alloc(
         motor_cos_dirs_b: Variable-tilt cos(alpha) force basis [num_motors, 3] or [num_envs, num_motors, 3]
         motor_sin_dirs_b: Variable-tilt sin(alpha) force basis [num_motors, 3] or [num_envs, num_motors, 3]
         prev_motor_arm_angles: Measured motor-arm joint positions for atan2 unwrap
-            [num_envs, num_motors] (e.g. ``robot.data.joint_pos``; not the previous command)
+            [num_envs, num_motors] (e.g. ``robot.data.joint_pos.torch``; not the previous command)
 
     Returns:
         rotor_thrust_vectors: Motor thrust vectors in body frame [num_envs, num_motors, 3]

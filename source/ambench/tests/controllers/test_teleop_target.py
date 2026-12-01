@@ -4,36 +4,10 @@
 
 from __future__ import annotations
 
-import sys
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 
 import pytest
 import torch
-
-
-def _install_isaaclab_stub(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Stub the single isaaclab math helper the integrator uses.
-
-    ``apply_delta_pose`` is stubbed as a plain translation with the orientation
-    left untouched. That keeps these tests focused on the parts this module is
-    responsible for -- seeding, environment-relative conversion, gripper
-    passthrough, and broadcasting -- rather than re-testing Isaac Lab's
-    rotation math.
-    """
-
-    math_utils = ModuleType("isaaclab.utils.math")
-
-    def apply_delta_pose(pos, quat, delta):
-        return pos + delta[:, :3], quat
-
-    math_utils.apply_delta_pose = apply_delta_pose
-    isaaclab = ModuleType("isaaclab")
-    isaaclab_utils = ModuleType("isaaclab.utils")
-    isaaclab_utils.math = math_utils
-    isaaclab.utils = isaaclab_utils
-    monkeypatch.setitem(sys.modules, "isaaclab", isaaclab)
-    monkeypatch.setitem(sys.modules, "isaaclab.utils", isaaclab_utils)
-    monkeypatch.setitem(sys.modules, "isaaclab.utils.math", math_utils)
 
 
 def _fake_env(num_envs: int = 1, origin: float = 0.0, ee_pos: float = 0.0):
@@ -50,8 +24,7 @@ def _reading(dx: float = 0.0, gripper: float = 0.0) -> torch.Tensor:
     return torch.tensor([[dx, 0.0, 0.0, 0.0, 0.0, 0.0, gripper]])
 
 
-def test_action_is_absolute_and_environment_relative(monkeypatch: pytest.MonkeyPatch) -> None:
-    _install_isaaclab_stub(monkeypatch)
+def test_action_is_absolute_and_environment_relative() -> None:
     from ambench.controllers.teleop_target import AbsoluteEETargetIntegrator
 
     # End-effector sits at world 5.0 in an environment whose origin is 5.0, so
@@ -67,8 +40,7 @@ def test_action_is_absolute_and_environment_relative(monkeypatch: pytest.MonkeyP
     assert torch.allclose(action[:, 3:7], torch.tensor([[1.0, 0.0, 0.0, 0.0]]))
 
 
-def test_increments_accumulate_into_a_running_target(monkeypatch: pytest.MonkeyPatch) -> None:
-    _install_isaaclab_stub(monkeypatch)
+def test_increments_accumulate_into_a_running_target() -> None:
     from ambench.controllers.teleop_target import AbsoluteEETargetIntegrator
 
     integrator = AbsoluteEETargetIntegrator(_fake_env())
@@ -80,8 +52,7 @@ def test_increments_accumulate_into_a_running_target(monkeypatch: pytest.MonkeyP
     assert torch.allclose(action[:, :3], torch.tensor([[0.2, 0.0, 0.0]]))
 
 
-def test_gripper_passes_through_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:
-    _install_isaaclab_stub(monkeypatch)
+def test_gripper_passes_through_unchanged() -> None:
     from ambench.controllers.teleop_target import AbsoluteEETargetIntegrator
 
     integrator = AbsoluteEETargetIntegrator(_fake_env())
@@ -91,8 +62,7 @@ def test_gripper_passes_through_unchanged(monkeypatch: pytest.MonkeyPatch) -> No
     assert action[0, 7] == pytest.approx(-0.6)
 
 
-def test_sync_from_env_reseeds_after_reset(monkeypatch: pytest.MonkeyPatch) -> None:
-    _install_isaaclab_stub(monkeypatch)
+def test_sync_from_env_reseeds_after_reset() -> None:
     from ambench.controllers.teleop_target import AbsoluteEETargetIntegrator
 
     env = _fake_env()
@@ -110,8 +80,7 @@ def test_sync_from_env_reseeds_after_reset(monkeypatch: pytest.MonkeyPatch) -> N
     assert torch.allclose(action[:, :3], torch.tensor([[3.5, 3.0, 3.0]]))
 
 
-def test_single_reading_broadcasts_to_all_environments(monkeypatch: pytest.MonkeyPatch) -> None:
-    _install_isaaclab_stub(monkeypatch)
+def test_single_reading_broadcasts_to_all_environments() -> None:
     from ambench.controllers.teleop_target import AbsoluteEETargetIntegrator
 
     integrator = AbsoluteEETargetIntegrator(_fake_env(num_envs=4))
@@ -122,8 +91,7 @@ def test_single_reading_broadcasts_to_all_environments(monkeypatch: pytest.Monke
     assert torch.allclose(action[:, 0], torch.full((4,), 0.3))
 
 
-def test_unexpected_device_width_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
-    _install_isaaclab_stub(monkeypatch)
+def test_unexpected_device_width_is_rejected() -> None:
     from ambench.controllers.teleop_target import AbsoluteEETargetIntegrator
 
     integrator = AbsoluteEETargetIntegrator(_fake_env())

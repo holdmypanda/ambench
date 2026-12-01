@@ -10,6 +10,7 @@ import torch
 from isaaclab.assets import Articulation, RigidObject
 
 from ambench.tasks.base.base_env import BaseEnv
+from ambench.utils import policy_rotation
 
 from .cabinet_pick_place_env_cfg import CabinetPickPlaceEnvDefaultCfg
 
@@ -38,7 +39,7 @@ class CabinetPickPlace(BaseEnv):
 
     def _get_success(self) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
         """Return can-placement success and subtask criteria."""
-        can_pos = self.can.data.root_pos_w
+        can_pos = self.can.data.root_pos_w.torch
 
         drawer_top_z = self.scene.env_origins[:, 2] + self.cfg.drawer_top_z
 
@@ -47,13 +48,13 @@ class CabinetPickPlace(BaseEnv):
             can_height_above_drawer < self.cfg.can_place_z_max
         )
 
-        can_vel = self.can.data.root_lin_vel_w
+        can_vel = self.can.data.root_lin_vel_w.torch
         can_velocity_magnitude = torch.norm(can_vel, dim=-1)
         can_stable = can_velocity_magnitude < self.cfg.can_place_velocity_threshold
 
         can_placed_on_drawer = can_on_drawer_z & can_stable
-        pulling_door_joint_pos = self.pulling_door.data.joint_pos[:, self.pulling_door_joint_idx]
-        pulling_door_closed_pos = self.pulling_door.data.default_joint_pos[:, self.pulling_door_joint_idx]
+        pulling_door_joint_pos = self.pulling_door.data.joint_pos.torch[:, self.pulling_door_joint_idx]
+        pulling_door_closed_pos = self.pulling_door.data.default_joint_pos.torch[:, self.pulling_door_joint_idx]
         pulling_door_open_distance = torch.abs(pulling_door_joint_pos - pulling_door_closed_pos)
         return can_placed_on_drawer, {
             "pulling_door_opened": pulling_door_open_distance >= CABINET_PULLING_DOOR_OPEN_THRESHOLD,
@@ -64,13 +65,15 @@ class CabinetPickPlace(BaseEnv):
     def _get_observations(self) -> dict:
         """Compute observations for the policy."""
         # End-effector and base state.
-        ee_state = self.robot.data.body_link_state_w[:, self.ee_link_idx, :]
-        base_state = self.robot.data.body_link_state_w[:, self.base_link_idx, :]
-        gripper_state = self.robot.data.joint_pos[:, self.gripper_joint_ids]
+        ee_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, self.ee_link_idx, :])
+        base_state = policy_rotation.policy_body_state(
+            self.robot.data.body_link_state_w.torch[:, self.base_link_idx, :]
+        )
+        gripper_state = self.robot.data.joint_pos.torch[:, self.gripper_joint_ids]
 
         # Task-specific state.
-        pulling_door_pos = self.pulling_door.data.root_pos_w
-        can_pos = self.can.data.root_pos_w
+        pulling_door_pos = self.pulling_door.data.root_pos_w.torch
+        can_pos = self.can.data.root_pos_w.torch
 
         ee_pos = ee_state[:, 0:3]
         ee_quat = ee_state[:, 3:7]
@@ -83,8 +86,8 @@ class CabinetPickPlace(BaseEnv):
         gripper_widths = torch.sum(gripper_state, dim=1)
 
         if self.robot_io.has_arm:
-            arm_joint_pos = self.robot.data.joint_pos[:, self.arm_joint_ids]
-            arm_joint_vel = self.robot.data.joint_vel[:, self.arm_joint_ids]
+            arm_joint_pos = self.robot.data.joint_pos.torch[:, self.arm_joint_ids]
+            arm_joint_vel = self.robot.data.joint_vel.torch[:, self.arm_joint_ids]
         else:
             arm_joint_pos = None
             arm_joint_vel = None
@@ -130,7 +133,7 @@ class CabinetPickPlace(BaseEnv):
         super()._reset_idx(env_ids)
 
         if env_ids is None or len(env_ids) == self.num_envs:
-            env_ids = self.robot._ALL_INDICES
+            env_ids = torch.arange(self.num_envs, device=self.device)
         elif not isinstance(env_ids, torch.Tensor):
             env_ids = torch.tensor(env_ids, device=self.device, dtype=torch.long)
 
@@ -138,11 +141,11 @@ class CabinetPickPlace(BaseEnv):
         zero_lin_vel = torch.zeros((len(env_ids), 3), device=self.device)
         zero_ang_vel = torch.zeros((len(env_ids), 3), device=self.device)
         zero_root_vel = torch.cat([zero_lin_vel, zero_ang_vel], dim=-1)
-        pulling_door_joint_pos = self.pulling_door.data.default_joint_pos[env_ids].clone()
-        zero_pulling_door_joint_vel = torch.zeros_like(self.pulling_door.data.default_joint_vel[env_ids])
+        pulling_door_joint_pos = self.pulling_door.data.default_joint_pos.torch[env_ids].clone()
+        zero_pulling_door_joint_vel = torch.zeros_like(self.pulling_door.data.default_joint_vel.torch[env_ids])
 
         self.pulling_door.write_root_velocity_to_sim(zero_root_vel, env_ids)
         self.pulling_door.write_joint_state_to_sim(pulling_door_joint_pos, zero_pulling_door_joint_vel, None, env_ids)
 
-        can_state = self.can.data.root_state_w[env_ids].clone()
+        can_state = self.can.data.root_state_w.torch[env_ids].clone()
         self._can_reset_z[env_ids] = can_state[:, 2]

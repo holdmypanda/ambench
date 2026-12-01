@@ -11,6 +11,7 @@ import torch
 from isaaclab.assets import RigidObject
 
 from ambench.tasks.base.base_env import BaseEnv
+from ambench.utils import policy_rotation
 
 from .peg_in_hole_env_cfg import PegInHoleEnvDefaultCfg
 
@@ -41,8 +42,8 @@ class PegInHole(BaseEnv):
 
     def _get_success(self) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
         """Return peg-in-hole success."""
-        peg_pos = self.peg_object.data.root_pos_w
-        peg_quat = self.peg_object.data.root_quat_w
+        peg_pos = self.peg_object.data.root_pos_w.torch
+        peg_quat = self.peg_object.data.root_quat_w.torch
 
         peg_half_length = self.cfg.peg_length * 0.5
         peg_tip_offset_local = torch.tensor([peg_half_length, 0.0, 0.0], device=self.device)
@@ -52,8 +53,8 @@ class PegInHole(BaseEnv):
         peg_tip_pos = peg_pos + peg_tip_offset_world
 
         # Get hole pose in world frame
-        hole_pos = self.hole_object.data.root_pos_w  # (num_envs, 3)
-        hole_quat = self.hole_object.data.root_quat_w  # (num_envs, 4)
+        hole_pos = self.hole_object.data.root_pos_w.torch  # (num_envs, 3)
+        hole_quat = self.hole_object.data.root_quat_w.torch  # (num_envs, 4)
 
         # Transform peg tip to hole's local frame
         relative_pos = peg_tip_pos - hole_pos  # Vector from hole center to peg tip
@@ -77,12 +78,14 @@ class PegInHole(BaseEnv):
         """Compute observations for the policy."""
         # Get base and ee state for all environments
         # Shape: (num_envs, 13) = [pos(3), quat(4), lin_vel(3), ang_vel(3)]
-        ee_state = self.robot.data.body_link_state_w[:, self.ee_link_idx, :]
-        base_state = self.robot.data.body_link_state_w[:, self.base_link_idx, :]
-        gripper_state = self.robot.data.joint_pos[:, self.gripper_joint_ids]
+        ee_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, self.ee_link_idx, :])
+        base_state = policy_rotation.policy_body_state(
+            self.robot.data.body_link_state_w.torch[:, self.base_link_idx, :]
+        )
+        gripper_state = self.robot.data.joint_pos.torch[:, self.gripper_joint_ids]
 
         # Hole state
-        goal_pos = self.hole_object.data.root_pos_w  # (num_envs, 3)
+        goal_pos = self.hole_object.data.root_pos_w.torch  # (num_envs, 3)
 
         # Precompute batched observation components
         ee_pos = ee_state[:, 0:3]
@@ -96,8 +99,8 @@ class PegInHole(BaseEnv):
         gripper_widths = torch.sum(gripper_state, dim=1)
         # Arm joint states for manipulator robots (if applicable)
         if self.robot_io.has_arm:
-            arm_joint_pos = self.robot.data.joint_pos[:, self.arm_joint_ids]
-            arm_joint_vel = self.robot.data.joint_vel[:, self.arm_joint_ids]
+            arm_joint_pos = self.robot.data.joint_pos.torch[:, self.arm_joint_ids]
+            arm_joint_vel = self.robot.data.joint_vel.torch[:, self.arm_joint_ids]
         else:
             arm_joint_pos = None
             arm_joint_vel = None
@@ -144,7 +147,7 @@ class PegInHole(BaseEnv):
         super()._reset_idx(env_ids)
 
         if env_ids is None or len(env_ids) == self.num_envs:
-            env_ids = self.robot._ALL_INDICES
+            env_ids = torch.arange(self.num_envs, device=self.device)
         elif not isinstance(env_ids, torch.Tensor):
             env_ids = torch.tensor(env_ids, device=self.device, dtype=torch.long)
 

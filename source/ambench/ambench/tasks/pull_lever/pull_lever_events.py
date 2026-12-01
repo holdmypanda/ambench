@@ -44,8 +44,8 @@ def randomize_lever_position_on_wall(
     lever: Articulation = env.scene[lever_cfg.name]
 
     # Get wall pose (after randomization by the wall event)
-    wall_pos = wall.data.root_pos_w[env_ids]
-    wall_quat = wall.data.root_quat_w[env_ids]
+    wall_pos = wall.data.root_pos_w.torch[env_ids]
+    wall_quat = wall.data.root_quat_w.torch[env_ids]
 
     # Sample random offsets in YZ plane (in wall's local frame)
     n_envs = len(env_ids)
@@ -60,19 +60,11 @@ def randomize_lever_position_on_wall(
     lever_center_world = wall_pos + math_utils.quat_apply(wall_quat, lever_center_local)
 
     # Calculate lever rotation: first rotate -90° around Y axis, then apply wall rotation
-    # Quaternion for -90° rotation around Y: [0.7071, 0, -0.7071, 0]
-    rotation_y_neg90 = torch.tensor([0.7071, 0.0, -0.7071, 0.0], device=env.device)
+    # XYZW quaternion for a -90° rotation around Y
+    rotation_y_neg90 = torch.tensor([0.0, -0.7071, 0.0, 0.7071], device=env.device)
     rotation_y_neg90 = rotation_y_neg90.unsqueeze(0).expand(n_envs, -1)  # [n_envs, 4]
     lever_quat = math_utils.quat_mul(wall_quat, rotation_y_neg90)
 
-    # Update lever position and orientation
-    lever.data.root_pos_w[env_ids] = lever_center_world
-    lever.data.root_quat_w[env_ids] = lever_quat
-
-    # Reset velocities
-    lever.data.root_lin_vel_w[env_ids] = 0.0
-    lever.data.root_ang_vel_w[env_ids] = 0.0
-
     # Write to simulation
-    lever.write_root_pose_to_sim(lever.data.root_pose_w[env_ids], env_ids=env_ids)
-    lever.write_root_velocity_to_sim(lever.data.root_vel_w[env_ids], env_ids=env_ids)
+    lever.write_root_pose_to_sim(torch.cat((lever_center_world, lever_quat), dim=-1), env_ids=env_ids)
+    lever.write_root_velocity_to_sim(lever_center_world.new_zeros((len(env_ids), 6)), env_ids=env_ids)

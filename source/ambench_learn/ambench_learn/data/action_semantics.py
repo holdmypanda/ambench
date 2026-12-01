@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import Any
 
 import torch
+
 from torch import Tensor
 
 from ambench_learn.utils.rotation_math import normalize_quat, quat_conjugate, quat_mul
@@ -132,14 +133,20 @@ def resolve_current_base_joint_action(env: Any, env_index: int = 0) -> torch.Ten
         current_action[BASE_JOINT_QUAT_SLICE] = normalize_quat(current_action[BASE_JOINT_QUAT_SLICE])
         return current_action
 
-    base_state = env_unwrapped.robot.data.body_link_state_w[env_index, env_unwrapped.base_link_idx, :]
+    from ambench.utils.policy_rotation import policy_body_state
+
+    base_state = policy_body_state(
+        env_unwrapped.robot.data.body_link_state_w.torch[env_index, env_unwrapped.base_link_idx, :]
+    )
     current_base_pos = base_state[0:3].to(dtype=torch.float32) - env_origin
     current_base_quat = normalize_quat(base_state[3:7].to(dtype=torch.float32))
 
     if hasattr(env_unwrapped, "arm_targets"):
         current_arm = env_unwrapped.arm_targets[env_index].to(dtype=torch.float32)
     else:
-        current_arm = env_unwrapped.robot.data.joint_pos[env_index, env_unwrapped.arm_joint_ids].to(dtype=torch.float32)
+        current_arm = env_unwrapped.robot.data.joint_pos.torch[env_index, env_unwrapped.arm_joint_ids].to(
+            dtype=torch.float32
+        )
 
     current_gripper = resolve_current_gripper_command(env_unwrapped, env_index)
     return torch.cat((current_base_pos, current_base_quat, current_arm, current_gripper), dim=0)
@@ -161,7 +168,7 @@ def resolve_current_gripper_command(env: Any, env_index: int = 0) -> torch.Tenso
     if hasattr(env_unwrapped, "actions") and env_unwrapped.actions.shape[-1] >= 1:
         return env_unwrapped.actions[env_index, -1:].to(dtype=torch.float32)
 
-    joint_limits = env_unwrapped.robot.data.soft_joint_pos_limits[0, env_unwrapped.gripper_joint_ids, :]
+    joint_limits = env_unwrapped.robot.data.soft_joint_pos_limits.torch[0, env_unwrapped.gripper_joint_ids, :]
     current_targets = env_unwrapped.gripper_targets[env_index]
     normalized = (current_targets - joint_limits[:, 0]) / (joint_limits[:, 1] - joint_limits[:, 0]).clamp_min(1.0e-9)
     return (2.0 * normalized.mean().unsqueeze(0) - 1.0).to(dtype=torch.float32)

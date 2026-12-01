@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING, Any
 import isaaclab.sim as sim_utils
 import isaaclab.utils.math as math_utils
 import torch
-from omni.usd import get_context
+import warp as wp
+from isaaclab.sim.utils import get_current_stage
 from pxr import Gf, UsdGeom
 
 if TYPE_CHECKING:
@@ -36,7 +37,7 @@ class PropAnimation:
         self._cfg: PropellerVizCfg | None = None
         self._reference_thrust = 1.0
         self._prim_exprs: list[str] = []
-        self._views: list[sim_utils.XformPrimView] = []
+        self._views: list[sim_utils.FrameView] = []
         self._angles: torch.Tensor | None = None
         self._zero_translations: torch.Tensor | None = None
         self._base_orientations: torch.Tensor | None = None
@@ -64,7 +65,7 @@ class PropAnimation:
         self._angles = torch.zeros((num_envs, len(prop_cfg.relative_prim_paths)), device=self._device)
         self._zero_translations = torch.zeros((num_envs, 3), device=self._device)
         self._base_orientations = torch.zeros((num_envs, 4), device=self._device)
-        self._base_orientations[:, 0] = 1.0
+        self._base_orientations[:, 3] = 1.0
         self._axis = torch.tensor(prop_cfg.local_axis, device=self._device, dtype=torch.float32).unsqueeze(0)
         self._spin_dirs = spin_directions.to(device=self._device, dtype=torch.float32).unsqueeze(0)
         self._prim_exprs = [f"{robot_prim_path}/{relative_path}" for relative_path in prop_cfg.relative_prim_paths]
@@ -94,7 +95,7 @@ class PropAnimation:
             return
 
         self._views = [
-            sim_utils.XformPrimView(prim_expr, device=self._device, validate_xform_ops=False)
+            sim_utils.FrameView(prim_expr, device=self._device, validate_xform_ops=False)
             for prim_expr in self._prim_exprs
         ]
         self._refresh_usd_orient_ops()
@@ -105,7 +106,7 @@ class PropAnimation:
         if self._cfg is None:
             return
 
-        stage = get_context().get_stage()
+        stage = get_current_stage()
         if stage is None:
             return
 
@@ -130,7 +131,7 @@ class PropAnimation:
             self._usd_orient_ops.append(prop_ops)
 
     def _concrete_prim_path(self, relative_path: str, env_idx: int) -> str:
-        return f"{self._robot_prim_path}/{relative_path}".replace("env_.*", f"env_{env_idx}")
+        return f"{self._robot_prim_path}/{relative_path}".replace("env_[^/]+", f"env_{env_idx}")
 
     def _views_ready(self) -> bool:
         return len(self._views) > 0 and all(view.count == self._num_envs for view in self._views)
@@ -145,7 +146,7 @@ class PropAnimation:
         for prop_idx, prop_ops in enumerate(self._usd_orient_ops):
             for env_idx, orient_op in enumerate(prop_ops):
                 quat = orientations_cpu[env_idx, prop_idx]
-                orient_op.Set(Gf.Quatf(float(quat[0]), Gf.Vec3f(float(quat[1]), float(quat[2]), float(quat[3]))))
+                orient_op.Set(Gf.Quatf(float(quat[3]), Gf.Vec3f(float(quat[0]), float(quat[1]), float(quat[2]))))
 
     def update(self, motor_thrusts: torch.Tensor, dt: float) -> None:
         """Update propeller visual transforms from the latest motor thrusts."""
@@ -175,8 +176,8 @@ class PropAnimation:
         elif self._views_ready():
             for prop_idx, view in enumerate(self._views):
                 view.set_local_poses(
-                    translations=self._zero_translations,
-                    orientations=orientations_by_prop[prop_idx],
+                    translations=wp.from_torch(self._zero_translations, dtype=wp.vec3),
+                    orientations=wp.from_torch(orientations_by_prop[prop_idx], dtype=wp.quat),
                 )
 
     def reset(self, env_ids: torch.Tensor | list[int] | tuple[int, ...]) -> None:
@@ -195,4 +196,8 @@ class PropAnimation:
                     prop_ops[env_idx].Set(Gf.Quatf(1.0, Gf.Vec3f(0.0, 0.0, 0.0)))
         elif self._views_ready():
             for view in self._views:
-                view.set_local_poses(translations=zero_translation, orientations=identity, indices=env_ids)
+                view.set_local_poses(
+                    translations=wp.from_torch(zero_translation, dtype=wp.vec3),
+                    orientations=wp.from_torch(identity.contiguous(), dtype=wp.quat),
+                    indices=wp.from_torch(env_ids.to(torch.int32)),
+                )

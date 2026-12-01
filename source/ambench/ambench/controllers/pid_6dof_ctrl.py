@@ -18,7 +18,7 @@ from isaaclab.assets import Articulation
 
 from ambench.controllers.controller_cfg import BaseController
 from ambench.controllers.utils.control_utils import get_aggregate_physical_parameters
-
+from ambench.utils import policy_rotation
 
 @dataclass
 class PID6DOFGains:
@@ -309,13 +309,13 @@ class PID6DOFController(BaseController):
             )
 
         # Convert force from world frame to body frame for wrench
-        R_wb = math_utils.matrix_from_quat(quat)  # Rotation from body to world
+        R_wb = policy_rotation.matrix_from_quat(quat)  # Rotation from body to world
         R_bw = R_wb.transpose(1, 2)  # Rotation from world to body
         force_b = torch.bmm(R_bw, force_w.unsqueeze(-1)).squeeze(-1)  # [num_envs, 3]
 
         # Attitude control
-        R = math_utils.matrix_from_quat(quat)
-        R_d = math_utils.matrix_from_quat(quat_d)
+        R = policy_rotation.matrix_from_quat(quat)
+        R_d = policy_rotation.matrix_from_quat(quat_d)
 
         R_d_T_R = torch.bmm(R_d.transpose(1, 2), R)  # R_d^T * R
         R_T_R_d = torch.bmm(R.transpose(1, 2), R_d)  # R^T * R_d
@@ -443,8 +443,8 @@ class PID6DOFController(BaseController):
             # Angular velocity from quaternion difference using quaternion logarithm
             # Reference: https://arxiv.org/pdf/1711.02508
             # Compute relative quaternion: q_rel = q_curr * q_prev^-1
-            quat_prev_inv = math_utils.quat_conjugate(quat_prev[not_first])
-            quat_rel = math_utils.quat_mul(target_quat[not_first], quat_prev_inv)
+            quat_prev_inv = policy_rotation.quat_conjugate(quat_prev[not_first])
+            quat_rel = policy_rotation.quat_mul(target_quat[not_first], quat_prev_inv)
 
             # Extract quaternion components: q = [w, x, y, z]
             quat_rel_w = quat_rel[:, 0:1]  # [num_envs, 1]

@@ -49,7 +49,7 @@ def spawn_peg(
     """Create a peg rigid-object config."""
 
     return RigidObjectCfg(
-        prim_path=f"/World/envs/env_.*/Peg_{peg_index}",
+        prim_path=f"/World/envs/env_[^/]+/Peg_{peg_index}",
         spawn=sim_utils.UsdFileCfg(
             usd_path=f"{LOCAL_ASSET_DIR}/objects/peg.usd",
             scale=(1.0, 1.0, 1.0),
@@ -109,10 +109,10 @@ class FrameAssemblyEnvDefaultCfg(BaseEnvCfg):
     # Wall configuration
     wall: WallSceneCfg = WallSceneCfg()
     wall_position = (2.0, 0.0, 1.0)
-    wall_rotation = (1, 0, 0, 0)
+    wall_rotation = (0, 0, 0, 1)
     wall_thickness = wall.size[0]
     wall_cfg: RigidObjectCfg = spawn_wall(
-        prim_path="/World/envs/env_.*/Wall",
+        prim_path="/World/envs/env_[^/]+/Wall",
         cfg=wall,
         translation=wall_position,
         orientation=wall_rotation,
@@ -131,7 +131,7 @@ class FrameAssemblyEnvDefaultCfg(BaseEnvCfg):
 
     # Frame object configuration
     frame_object_cfg: RigidObjectCfg = RigidObjectCfg(
-        prim_path="/World/envs/env_.*/Frame",
+        prim_path="/World/envs/env_[^/]+/Frame",
         spawn=sim_utils.UsdFileCfg(
             usd_path=f"{LOCAL_ASSET_DIR}/objects/frame.usd",
             scale=(

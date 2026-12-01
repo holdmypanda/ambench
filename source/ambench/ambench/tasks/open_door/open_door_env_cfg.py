@@ -95,9 +95,9 @@ class OpenDoorEnvDefaultCfg(BaseEnvCfg):
 
     # Door asset
     door_position = (1.0, 0.0, 0.0)  # Default door position relative to env origin
-    door_rotation = (1, 0, 0, 0)
+    door_rotation = (0, 0, 0, 1)
     door_cfg: ArticulationCfg = ArticulationCfg(
-        prim_path="/World/envs/env_.*/Door",
+        prim_path="/World/envs/env_[^/]+/Door",
         spawn=sim_utils.UsdFileCfg(
             usd_path=f"{LOCAL_ASSET_DIR}/objects/door.usd",
             scale=(1.0, 1.0, 1.0),

@@ -66,11 +66,11 @@ class LemonHarvestingEnvDefaultCfg(BaseEnvCfg):
 
     # Wall configuration
     wall_position = (2.0, 0.0, 1.0)  # 2m in front of robot, 1m above ground
-    wall_rotation = (1, 0, 0, 0)
+    wall_rotation = (0, 0, 0, 1)
     wall: WallSceneCfg = WallSceneCfg()  # Default wall with size (0.1, 2.0, 2.0)
     wall_thickness = wall.size[0]
     wall_cfg: RigidObjectCfg = spawn_wall(
-        prim_path="/World/envs/env_.*/Wall",
+        prim_path="/World/envs/env_[^/]+/Wall",
         cfg=wall,
         translation=wall_position,
         orientation=wall_rotation,
@@ -78,7 +78,7 @@ class LemonHarvestingEnvDefaultCfg(BaseEnvCfg):
 
     # Lemon configuration
     lemon_object_cfg: RigidObjectCfg = RigidObjectCfg(
-        prim_path="/World/envs/env_.*/lemon",
+        prim_path="/World/envs/env_[^/]+/lemon",
         spawn=sim_utils.UsdFileCfg(
             usd_path=f"{LOCAL_ASSET_DIR}/objects/lemon.usd",
             scale=(1.0, 1.0, 1.0),
@@ -95,7 +95,7 @@ class LemonHarvestingEnvDefaultCfg(BaseEnvCfg):
 
     # Lime configuration
     lime_object_cfg: RigidObjectCfg = RigidObjectCfg(
-        prim_path="/World/envs/env_.*/lime",
+        prim_path="/World/envs/env_[^/]+/lime",
         spawn=sim_utils.UsdFileCfg(
             usd_path=f"{LOCAL_ASSET_DIR}/objects/lime.usd",
             scale=(1.0, 1.0, 1.0),
@@ -113,7 +113,7 @@ class LemonHarvestingEnvDefaultCfg(BaseEnvCfg):
 
     # Table configuration
     table_object_cfg: RigidObjectCfg = RigidObjectCfg(
-        prim_path="/World/envs/env_.*/cline",
+        prim_path="/World/envs/env_[^/]+/cline",
         spawn=sim_utils.UsdFileCfg(
             usd_path=f"{LOCAL_ASSET_DIR}/objects/cline.usd",
             scale=(0.4, 0.2, 0.8),
@@ -131,7 +131,7 @@ class LemonHarvestingEnvDefaultCfg(BaseEnvCfg):
     # Container configuration
     container_size: tuple[float, float, float] = (0.4, 0.3, 0.17)
     container_object_cfg: RigidObjectCfg = RigidObjectCfg(
-        prim_path="/World/envs/env_.*/Container",
+        prim_path="/World/envs/env_[^/]+/Container",
         spawn=sim_utils.UsdFileCfg(
             usd_path=f"{LOCAL_ASSET_DIR}/objects/container.usd",
             scale=(
@@ -170,7 +170,7 @@ class LemonHarvestingEnvDefaultCfg(BaseEnvCfg):
         self.lime_object_cfgs = []
         for lime_index in range(1, num_limes + 1):
             lime_cfg = copy.deepcopy(self.lime_object_cfg)
-            lime_cfg.prim_path = f"/World/envs/env_.*/lime{lime_index:02d}"
+            lime_cfg.prim_path = f"/World/envs/env_[^/]+/lime{lime_index:02d}"
             self.lime_object_cfgs.append(lime_cfg)
 
         self.observation_space.spaces["lemon_pos"] = gym.spaces.Box(

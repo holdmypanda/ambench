@@ -11,10 +11,17 @@ from typing import Any
 
 import carb
 import torch
-from omni.physx import get_physx_scene_query_interface
+from isaaclab.sim.utils import enable_extension
 
 _NUM_WALL_RAYS = 10
 _WALL_RAY_HALF_ANGLE = math.radians(45.0)
+
+
+def _get_scene_query():
+    enable_extension("omni.physx")
+    from omni.physx import get_physx_scene_query_interface
+
+    return get_physx_scene_query_interface()
 
 
 def _validate_raycast_distance(max_raycast_distance: float) -> None:
@@ -71,7 +78,7 @@ def compute_ground_effect_distance(
     motor_positions_cpu = motor_positions_w.detach().to(device="cpu", dtype=torch.float32)
     motor_directions_cpu = motor_axis_directions_w.detach().to(device="cpu", dtype=torch.float32)
     distances = torch.full((num_envs, num_motors), max_raycast_distance, dtype=torch.float32)
-    scene_query = get_physx_scene_query_interface()
+    scene_query = _get_scene_query()
 
     for env_idx in range(num_envs):
         robot_prim_prefix = f"/World/envs/env_{env_idx}/Robot/"
@@ -118,7 +125,7 @@ def compute_near_wall_effect_distance(
     drone_positions_cpu = drone_position_w.detach().to(device="cpu", dtype=torch.float32)
     wall_distances = torch.empty((num_envs, num_motors), dtype=torch.float32)
     wall_directions = torch.zeros((num_envs, num_motors, 3), dtype=torch.float32)
-    scene_query = get_physx_scene_query_interface()
+    scene_query = _get_scene_query()
     angle_step = 2.0 * _WALL_RAY_HALF_ANGLE / (_NUM_WALL_RAYS - 1)
 
     for env_idx in range(num_envs):

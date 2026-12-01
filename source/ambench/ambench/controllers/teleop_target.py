@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import isaaclab.utils.math as math_utils
 import torch
+
+from ambench.utils import policy_rotation
 
 if TYPE_CHECKING:
     from ambench.tasks.base.base_env import BaseEnv
@@ -65,7 +66,7 @@ class AbsoluteEETargetIntegrator:
         if reading.shape[0] == 1 and self._env.num_envs > 1:
             reading = reading.expand(self._env.num_envs, -1)
 
-        self._target_pos_w, self._target_quat_w = math_utils.apply_delta_pose(
+        self._target_pos_w, self._target_quat_w = policy_rotation.apply_delta_pose(
             self._target_pos_w,
             self._target_quat_w,
             reading[:, _DELTA_SLICE],

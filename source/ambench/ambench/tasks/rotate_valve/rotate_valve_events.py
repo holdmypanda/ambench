@@ -30,8 +30,8 @@ def randomize_valve_position_on_wall(
     valve: Articulation = env.scene[valve_cfg.name]
 
     # The wall event runs first, so this pose includes its randomization.
-    wall_pos = wall.data.root_pos_w[env_ids]
-    wall_quat = wall.data.root_quat_w[env_ids]
+    wall_pos = wall.data.root_pos_w.torch[env_ids]
+    wall_quat = wall.data.root_quat_w.torch[env_ids]
 
     n_envs = len(env_ids)
     y_offset = math_utils.sample_uniform(y_range[0], y_range[1], n_envs, device=env.device)
@@ -42,15 +42,10 @@ def randomize_valve_position_on_wall(
 
     valve_center_world = wall_pos + math_utils.quat_apply(wall_quat, valve_center_local)
 
-    valve.data.root_pos_w[env_ids] = valve_center_world
     valve_default_quaternion = torch.tensor(env.cfg.valve_object_cfg.init_state.rot, device=env.device).expand(
         n_envs, -1
     )
     valve_quat_align_wall = math_utils.quat_mul(wall_quat, valve_default_quaternion)
-    valve.data.root_quat_w[env_ids] = valve_quat_align_wall
 
-    valve.data.root_lin_vel_w[env_ids] = 0.0
-    valve.data.root_ang_vel_w[env_ids] = 0.0
-
-    valve.write_root_pose_to_sim(valve.data.root_pose_w[env_ids], env_ids=env_ids)
-    valve.write_root_velocity_to_sim(valve.data.root_vel_w[env_ids], env_ids=env_ids)
+    valve.write_root_pose_to_sim(torch.cat((valve_center_world, valve_quat_align_wall), dim=-1), env_ids=env_ids)
+    valve.write_root_velocity_to_sim(valve_center_world.new_zeros((len(env_ids), 6)), env_ids=env_ids)

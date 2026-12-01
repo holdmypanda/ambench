@@ -11,6 +11,7 @@ from collections.abc import Callable
 import isaaclab.sim as sim_utils
 from isaaclab.sim.spawners.spawner_cfg import SpawnerCfg
 from isaaclab.utils import configclass
+from isaaclab_physx.sim.spawners.materials import PhysxRigidBodyMaterialCfg
 
 ROOM_FLOOR_SURFACE_NAME = "floor"
 ROOM_CEILING_SURFACE_NAME = "ceiling"
@@ -123,7 +124,7 @@ class RoomSceneCfg(SpawnerCfg):
         diffuse_color=(0.78, 0.80, 0.77),
         roughness=0.85,
     )
-    physics_material: sim_utils.RigidBodyMaterialCfg = sim_utils.RigidBodyMaterialCfg(
+    physics_material: PhysxRigidBodyMaterialCfg = PhysxRigidBodyMaterialCfg(
         static_friction=1.0,
         dynamic_friction=1.0,
         restitution=0.0,

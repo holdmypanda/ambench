@@ -19,7 +19,7 @@ def test_root_pyproject_is_tooling_only() -> None:
     assert "build-system" not in pyproject
 
 
-def test_public_scripts_have_no_bash_entrypoints() -> None:
+def test_only_the_dependency_installer_uses_bash() -> None:
     result = subprocess.run(
         ["git", "ls-files", "*.sh", ":!ext/**"],
         cwd=REPO_ROOT,
@@ -27,7 +27,7 @@ def test_public_scripts_have_no_bash_entrypoints() -> None:
         capture_output=True,
         text=True,
     )
-    assert result.stdout.strip() == ""
+    assert result.stdout.splitlines() == ["scripts/setup/install.sh"]
 
 
 def test_diffusers_pin_is_defined_for_learning_install() -> None:

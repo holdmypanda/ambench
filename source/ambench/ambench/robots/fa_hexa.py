@@ -50,7 +50,7 @@ FA_HEXA_CONFIG = ArticulationCfg(
     ),
     init_state=ArticulationCfg.InitialStateCfg(
         pos=(0.0, 0.0, 1.0),
-        rot=(1.0, 0.0, 0.0, 0.0),
+        rot=(0.0, 0.0, 0.0, 1.0),
         joint_pos={
             "arm_link1_pitch_joint": 0.0,
             "arm_link2_pitch_joint": 0.0,
@@ -153,7 +153,7 @@ class FAHexaRobotSpecCfg(RobotSpecCfg):
     """Specification for the fully actuated hexarotor platform."""
 
     robot_id: str = "fa_hexa"
-    asset: ArticulationCfg = FA_HEXA_CONFIG.replace(prim_path="/World/envs/env_.*/Robot")
+    asset: ArticulationCfg = FA_HEXA_CONFIG.replace(prim_path="/World/envs/env_[^/]+/Robot")
     control_body_name: str = "base_link"
     base_body_name: str = "base_link"
     ee_body_name: str = "ee_link"

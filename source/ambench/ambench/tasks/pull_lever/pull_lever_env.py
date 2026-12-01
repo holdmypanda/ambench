@@ -10,6 +10,7 @@ import torch
 from isaaclab.assets import Articulation, RigidObject
 
 from ambench.tasks.base.base_env import BaseEnv
+from ambench.utils import policy_rotation
 
 from .pull_lever_env_cfg import PullLeverEnvDefaultCfg
 
@@ -36,7 +37,7 @@ class PullLever(BaseEnv):
 
     def _get_success(self) -> tuple[torch.Tensor, dict[str, torch.Tensor]]:
         """Return lever-pulled success and subtask criteria."""
-        lever_joint_pos = self.lever_object.data.joint_pos[:, self.lever_joint_idx]
+        lever_joint_pos = self.lever_object.data.joint_pos.torch[:, self.lever_joint_idx]
         lever_pulled = lever_joint_pos > self.cfg.lever_pull_angle_min
         return lever_pulled, {
             "lever_engaged": lever_joint_pos >= ENGAGEMENT_THRESHOLD_RATIO * self.cfg.lever_pull_angle_min,
@@ -47,9 +48,11 @@ class PullLever(BaseEnv):
         """Compute observations for the policy."""
         # Get base and ee state for all environments
         # Shape: (num_envs, 13) = [pos(3), quat(4), lin_vel(3), ang_vel(3)]
-        ee_state = self.robot.data.body_link_state_w[:, self.ee_link_idx, :]
-        base_state = self.robot.data.body_link_state_w[:, self.base_link_idx, :]
-        gripper_state = self.robot.data.joint_pos[:, self.gripper_joint_ids]
+        ee_state = policy_rotation.policy_body_state(self.robot.data.body_link_state_w.torch[:, self.ee_link_idx, :])
+        base_state = policy_rotation.policy_body_state(
+            self.robot.data.body_link_state_w.torch[:, self.base_link_idx, :]
+        )
+        gripper_state = self.robot.data.joint_pos.torch[:, self.gripper_joint_ids]
 
         # Precompute batched observation components
         ee_pos = ee_state[:, 0:3]
@@ -61,12 +64,12 @@ class PullLever(BaseEnv):
         base_lin_vel = base_state[:, 7:10]
         base_ang_vel = base_state[:, 10:13]
         gripper_widths = torch.sum(gripper_state, dim=1)
-        lever_pos = self.lever_object.data.root_pos_w
+        lever_pos = self.lever_object.data.root_pos_w.torch
 
         # Arm joint states for manipulator robots (if applicable)
         if self.robot_io.has_arm:
-            arm_joint_pos = self.robot.data.joint_pos[:, self.arm_joint_ids]
-            arm_joint_vel = self.robot.data.joint_vel[:, self.arm_joint_ids]
+            arm_joint_pos = self.robot.data.joint_pos.torch[:, self.arm_joint_ids]
+            arm_joint_vel = self.robot.data.joint_vel.torch[:, self.arm_joint_ids]
         else:
             arm_joint_pos = None
             arm_joint_vel = None
@@ -113,12 +116,12 @@ class PullLever(BaseEnv):
         super()._reset_idx(env_ids)
 
         if env_ids is None or len(env_ids) == self.num_envs:
-            env_ids = self.robot._ALL_INDICES
+            env_ids = torch.arange(self.num_envs, device=self.device)
         elif not isinstance(env_ids, torch.Tensor):
             env_ids = torch.tensor(env_ids, device=self.device, dtype=torch.long)
 
-        lever_joint_pos = self.lever_object.data.joint_pos[env_ids].clone()
-        lever_joint_vel = self.lever_object.data.joint_vel[env_ids].clone()
+        lever_joint_pos = self.lever_object.data.joint_pos.torch[env_ids].clone()
+        lever_joint_vel = self.lever_object.data.joint_vel.torch[env_ids].clone()
 
         lever_joint_pos[:, self.lever_joint_idx] = 0.0
         lever_joint_vel[:, self.lever_joint_idx] = 0.0

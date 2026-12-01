@@ -20,6 +20,7 @@ import torch
 import yourdfpy
 
 from ambench.controllers.pyroki_ctrl import solve_floating_base_ik
+from ambench.utils import policy_rotation
 
 logger = logging.getLogger(__name__)
 
@@ -404,9 +405,11 @@ def ik_compute(
     all_joint_indices = torch.tensor(all_joint_indices, dtype=torch.long, device=device)
 
     # Get current robot state
-    current_joint_cfg = env.unwrapped.robot.data.joint_pos[:, all_joint_indices]
-    current_base_pos = env.unwrapped.robot.data.body_pos_w[:, env.unwrapped.base_link_idx]
-    current_base_quat = env.unwrapped.robot.data.body_quat_w[:, env.unwrapped.base_link_idx]
+    current_joint_cfg = env.unwrapped.robot.data.joint_pos.torch[:, all_joint_indices]
+    current_base_pos = env.unwrapped.robot.data.body_pos_w.torch[:, env.unwrapped.base_link_idx]
+    current_base_quat = policy_rotation.to_wxyz(
+        env.unwrapped.robot.data.body_quat_w.torch[:, env.unwrapped.base_link_idx]
+    )
 
     # Get previous state from IK controller
     prev_joint_cfg_from_controller = torch.tensor(ik_controller.current_joint_cfg, device=device)
@@ -439,7 +442,7 @@ def ik_compute(
 
         # Check if wall exists (for peg-in-hole task)
         if hasattr(env.unwrapped, "wall") and env.unwrapped.wall is not None:
-            wall_pos = env.unwrapped.wall.data.root_pos_w[env_idx].cpu().numpy()
+            wall_pos = env.unwrapped.wall.data.root_pos_w.torch[env_idx].cpu().numpy()
             wall_size = env.unwrapped.cfg.wall.size  # (0.1, 1.0, 1.0)
             wall_thickness = wall_size[0]  # Thickness is the first dimension
 
@@ -453,7 +456,7 @@ def ik_compute(
         # Check if pulling_door exists (for cabinet pick and place task)
         elif hasattr(env.unwrapped, "pulling_door") and env.unwrapped.pulling_door is not None:
             # Check if pulling_door exists (for cabinet pick and place task)
-            pulling_door_pos = env.unwrapped.pulling_door.data.root_pos_w[env_idx].cpu().numpy()
+            pulling_door_pos = env.unwrapped.pulling_door.data.root_pos_w.torch[env_idx].cpu().numpy()
 
             cabinet_front_face_x = pulling_door_pos[0]
             max_x_limit = cabinet_front_face_x - (safety_margin + 0.15)
@@ -476,7 +479,7 @@ def ik_compute(
                 # Fallback to first body
                 door_body_idx = 0
 
-            door_body_pos = door.data.body_pos_w[env_idx, door_body_idx].cpu().numpy()
+            door_body_pos = door.data.body_pos_w.torch[env_idx, door_body_idx].cpu().numpy()
 
             door_thickness = 0.05
             door_front_face_x = door_body_pos[0] - door_thickness / 2.0
@@ -487,7 +490,7 @@ def ik_compute(
                 "min_z": 0.0,
             }
         elif hasattr(env.unwrapped, "window_object") and env.unwrapped.window_object is not None:
-            window_pos = env.unwrapped.window_object.data.root_pos_w[env_idx].cpu().numpy()
+            window_pos = env.unwrapped.window_object.data.root_pos_w.torch[env_idx].cpu().numpy()
             window_thickness = env.unwrapped.cfg.window_thickness
 
             window_front_face_x = window_pos[0] - window_thickness / 2.0

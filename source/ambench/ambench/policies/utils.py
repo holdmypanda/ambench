@@ -5,6 +5,7 @@
 import isaaclab.utils.math as math_utils
 import torch
 
+from ambench.utils import policy_rotation
 
 def compute_wall_axes(wall_quat: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Compute wall's local axes in world frame.
@@ -19,7 +20,7 @@ def compute_wall_axes(wall_quat: torch.Tensor) -> tuple[torch.Tensor, torch.Tens
 
     # Wall's local axes: X=normal, Y=horizontal, Z=vertical
     local_axes = torch.eye(3, device=device)  # [[1,0,0], [0,1,0], [0,0,1]]
-    world_axes = math_utils.quat_apply(wall_quat.unsqueeze(0), local_axes.unsqueeze(0)).squeeze(0)
+    world_axes = policy_rotation.quat_apply(wall_quat.unsqueeze(0), local_axes.unsqueeze(0)).squeeze(0)
     return world_axes[0], world_axes[1], world_axes[2]  # normal, y_axis, z_axis
 
 

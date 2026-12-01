@@ -110,11 +110,11 @@ class PegInHoleEnvDefaultCfg(BaseEnvCfg):
 
     # environment assets - wall and hole are independent assets at the same level
     wall_position = (2.0, 0.0, 1.0)  # 2m in front of robot, 1m above ground
-    wall_rotation = (1, 0, 0, 0)
+    wall_rotation = (0, 0, 0, 1)
     wall: WallSceneCfg = WallSceneCfg()  # Default wall with size (0.1, 2.0, 2.0)
     wall_thickness = wall.size[0]
     wall_cfg: RigidObjectCfg = spawn_wall(
-        prim_path="/World/envs/env_.*/Wall",
+        prim_path="/World/envs/env_[^/]+/Wall",
         cfg=wall,
         translation=wall_position,
         orientation=wall_rotation,
@@ -132,7 +132,7 @@ class PegInHoleEnvDefaultCfg(BaseEnvCfg):
     )
 
     hole_object_cfg: RigidObjectCfg = RigidObjectCfg(
-        prim_path="/World/envs/env_.*/Hole",
+        prim_path="/World/envs/env_[^/]+/Hole",
         spawn=sim_utils.UsdFileCfg(
             usd_path=f"{LOCAL_ASSET_DIR}/objects/hole.usd",
             scale=(1.0, 1.0, 1.0),
@@ -152,7 +152,7 @@ class PegInHoleEnvDefaultCfg(BaseEnvCfg):
     peg_radius = PEG_DEFAULT_RADIUS
     peg_mass = 0.01
     peg_object_cfg: RigidObjectCfg = RigidObjectCfg(
-        prim_path="/World/envs/env_.*/Peg",
+        prim_path="/World/envs/env_[^/]+/Peg",
         spawn=sim_utils.UsdFileCfg(
             usd_path=f"{LOCAL_ASSET_DIR}/objects/peg.usd",
             scale=(1.0, 1.0, 1.0),

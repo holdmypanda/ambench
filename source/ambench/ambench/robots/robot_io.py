@@ -9,14 +9,13 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-import isaaclab.utils.math as math_utils
 import torch
 from isaaclab.assets import Articulation
 
 from ambench.robots.robot_cfg import RobotSpecCfg, RotorLayout
 from ambench.robots.rotor_actuator import RotorActuator
 from ambench.robots.visuals.propeller_animation import PropAnimation
-
+from ambench.utils import policy_rotation
 
 def _joint_ids_in_order(robot: Articulation, joint_names: Sequence[str]) -> list[int]:
     joint_ids: list[int] = []
@@ -109,7 +108,7 @@ class RobotIO:
         self._link_to_command_quat_wxyz = (
             None
             if self._command_to_link_quat_wxyz is None
-            else math_utils.quat_conjugate(self._command_to_link_quat_wxyz)
+            else policy_rotation.quat_conjugate(self._command_to_link_quat_wxyz)
         )
 
         propeller_cfg = multirotor.propeller_viz if multirotor is not None else None
@@ -143,7 +142,7 @@ class RobotIO:
             open_positions = torch.tensor(gripper.open_joint_positions, device=self.device, dtype=torch.float32)
             closed_positions = torch.tensor(gripper.closed_joint_positions, device=self.device, dtype=torch.float32)
         else:
-            limits = self.robot.data.soft_joint_pos_limits[0, self.gripper_joint_ids, :]
+            limits = self.robot.data.soft_joint_pos_limits.torch[0, self.gripper_joint_ids, :]
             closed_positions = limits[:, 0]
             open_positions = limits[:, 1]
 
@@ -156,21 +155,21 @@ class RobotIO:
         offset = (0.0, 0.0, 0.0) if frame is None else frame.tool_tip_offset_local
         offset_local = torch.tensor(offset, device=ee_state_w.device, dtype=ee_state_w.dtype)
         offset_local = offset_local.unsqueeze(0).expand(ee_state_w.shape[0], -1)
-        return ee_state_w[:, :3] + math_utils.quat_apply(ee_state_w[:, 3:7], offset_local)
+        return ee_state_w[:, :3] + policy_rotation.quat_apply(ee_state_w[:, 3:7], offset_local)
 
     def command_to_link_quat(self, quat_cmd_w: torch.Tensor) -> torch.Tensor:
         """Map command-frame orientations into the authored end-effector link frame."""
         if self._command_to_link_quat_wxyz is None:
             return quat_cmd_w
         offset = self._command_to_link_quat_wxyz.to(dtype=quat_cmd_w.dtype)
-        return math_utils.quat_mul(offset.unsqueeze(0).expand(quat_cmd_w.shape[0], -1), quat_cmd_w)
+        return policy_rotation.quat_mul(offset.unsqueeze(0).expand(quat_cmd_w.shape[0], -1), quat_cmd_w)
 
     def link_to_command_quat(self, quat_link_w: torch.Tensor) -> torch.Tensor:
         """Map authored end-effector link orientations into the command frame."""
         if self._link_to_command_quat_wxyz is None:
             return quat_link_w
         offset = self._link_to_command_quat_wxyz.to(dtype=quat_link_w.dtype)
-        return math_utils.quat_mul(offset.unsqueeze(0).expand(quat_link_w.shape[0], -1), quat_link_w)
+        return policy_rotation.quat_mul(offset.unsqueeze(0).expand(quat_link_w.shape[0], -1), quat_link_w)
 
     def apply(self, command: RobotCommand) -> None:
         """Apply a complete command to the articulation."""
