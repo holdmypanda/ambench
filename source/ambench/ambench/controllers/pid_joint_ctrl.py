@@ -290,17 +290,21 @@ class PIDJointController:
             # where M is mass matrix, G is gravity vector
 
             # Get gravity vector from Isaac Lab
-            gravity_torques_all = self.root_physx_view.get_gravity_compensation_forces()
+            gravity_torques_all = torch.as_tensor(
+                self.root_physx_view.get_gravity_compensation_forces(), device=self.device
+            )
             # If mobile base exists, first 6 DOFs are base (x, y, z, roll, pitch, yaw), so offset joint_ids by 6
             if self.has_mobile_base:
                 gravity_joint_ids = self.joint_ids + 6
             else:
                 gravity_joint_ids = self.joint_ids
-            self.gravity_vector = gravity_torques_all[:, gravity_joint_ids].to(self.device)  # [num_envs, num_joints]
+            self.gravity_vector = gravity_torques_all[:, gravity_joint_ids]  # [num_envs, num_joints]
 
             # Get mass matrix from Isaac Lab
             # Use get_generalized_mass_matrices() for full articulation mass matrix
-            mass_matrices_all = self.root_physx_view.get_generalized_mass_matrices().to(self.device)
+            mass_matrices_all = torch.as_tensor(
+                self.root_physx_view.get_generalized_mass_matrices(), device=self.device
+            )
 
             # Extract arm joint mass matrix
             if self.has_mobile_base:
